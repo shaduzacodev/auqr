@@ -335,3 +335,68 @@ export async function migrate(rootDir, { dryRun = false, generatedAt = new Date(
   }
   return { total: manifest.entries.length, moved, skipped, dryRun };
 }
+
+/** Restore migrated files to their original root locations and set status back to pending. */
+export async function rollback(rootDir, { dryRun = false, generatedAt = new Date().toISOString() } = {}) {
+  const root = path.resolve(rootDir);
+  const manifest = await readManifest(root);
+  const schema = await loadSchema(root);
+  const errors = validateAgainstSchema(manifest, schema);
+  if (errors.length > 0) {
+    throw new ContentError('Manifest failed schema validation', 'INVALID_MANIFEST', errors);
+  }
+  let restored = 0;
+  let skipped = 0;
+  for (const entry of manifest.entries) {
+    const source = path.join(root, entry.sourceFile);
+    const target = path.join(root, entry.targetFile);
+    if (entry.status === 'pending') {
+      if (!(await isFile(source)) || sha256(await fs.readFile(source)) !== entry.sha256) {
+        throw new ContentError(`Pending file missing or altered: ${entry.sourceFile}`, 'CHECKSUM_MISMATCH');
+      }
+      skipped += 1;
+      continue;
+    }
+    if (!(await isFile(target)) || sha256(await fs.readFile(target)) !== entry.sha256) {
+      throw new ContentError(`Migrated file missing or altered: ${entry.targetFile}`, 'CHECKSUM_MISMATCH');
+    }
+    if (dryRun) {
+      restored += 1;
+      continue;
+    }
+    await moveVerified(target, source, entry.sha256);
+    entry.status = 'pending';
+    restored += 1;
+  }
+  if (!dryRun && restored > 0) {
+    manifest.generatedAt = generatedAt;
+    await writeManifest(root, manifest);
+  }
+  return { total: manifest.entries.length, restored, skipped, dryRun };
+}
+
+/** Verify every manifest entry against the file system. */
+export async function verify(rootDir) {
+  const root = path.resolve(rootDir);
+  const manifest = await readManifest(root);
+  const schema = await loadSchema(root);
+  const errors = validateAgainstSchema(manifest, schema);
+  if (errors.length > 0) {
+    return { ok: false, checked: 0, errors };
+  }
+  let checked = 0;
+  for (const entry of manifest.entries) {
+    const file = entryPath(root, entry);
+    try {
+      const buffer = await fs.readFile(file);
+      if (sha256(buffer) !== entry.sha256) errors.push(`${entry.originalName}: checksum mismatch`);
+      if (detectEncoding(buffer) !== entry.encoding) errors.push(`${entry.originalName}: encoding changed`);
+      if (detectLineEndings(buffer) !== entry.lineEndings) errors.push(`${entry.originalName}: line endings changed`);
+      if (buffer.length !== entry.bytes) errors.push(`${entry.originalName}: byte size changed`);
+    } catch (error) {
+      errors.push(`${entry.originalName}: ${error.code === 'ENOENT' ? 'file missing' : error.message}`);
+    }
+    checked += 1;
+  }
+  return { ok: errors.length === 0, checked, errors };
+}
