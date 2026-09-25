@@ -44,3 +44,18 @@ export function parseArgs(argv) {
   }
   return args;
 }
+
+async function runInventory(root) {
+  const manifest = await inventory(root);
+  const schema = await loadSchema(root);
+  const errors = validateAgainstSchema(manifest, schema);
+  if (errors.length > 0) throw new ContentError('Generated manifest failed schema validation', 'INVALID_MANIFEST', errors);
+  await writeManifest(root, manifest);
+  return { count: manifest.count, encoding: [...new Set(manifest.entries.map((e) => e.encoding))] };
+}
+
+async function runVerify(root) {
+  const result = await verify(root);
+  if (!result.ok) throw new ContentError('Verification failed', 'VERIFY_FAILED', result.errors);
+  return { ok: true, checked: result.checked };
+}
