@@ -239,3 +239,99 @@ export async function loadSchema(rootDir) {
   const raw = await fs.readFile(path.join(path.resolve(rootDir), SCHEMA_RELATIVE_PATH), 'utf8');
   return JSON.parse(raw);
 }
+
+export async function readManifest(rootDir) {
+  const file = path.join(path.resolve(rootDir), MANIFEST_RELATIVE_PATH);
+  const raw = await fs.readFile(file, 'utf8');
+  return JSON.parse(raw);
+}
+
+export async function writeManifest(rootDir, manifest) {
+  const file = path.join(path.resolve(rootDir), MANIFEST_RELATIVE_PATH);
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  const tmp = `${file}.tmp`;
+  await fs.writeFile(tmp, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  await fs.rename(tmp, file);
+}
+
+export function entryPath(rootDir, entry) {
+  const relative = entry.status === 'migrated' ? entry.targetFile : entry.sourceFile;
+  assertSafeRelativePath(relative);
+  return path.join(path.resolve(rootDir), relative);
+}
+
+async function moveVerified(from, to, expectedSha256) {
+  const sourceBuffer = await fs.readFile(from);
+  if (sha256(sourceBuffer) !== expectedSha256) {
+    throw new ContentError(`Checksum mismatch at source before move: ${from}`, 'CHECKSUM_MISMATCH');
+  }
+  if (await isFile(to)) {
+    const targetBuffer = await fs.readFile(to);
+    if (sha256(targetBuffer) === expectedSha256) {
+      await fs.unlink(from);
+      return;
+    }
+    throw new ContentError(`Refusing to overwrite existing file with different content: ${to}`, 'TARGET_EXISTS');
+  }
+  await fs.mkdir(path.dirname(to), { recursive: true });
+  await fs.rename(from, to);
+  const targetBuffer = await fs.readFile(to);
+  if (sha256(targetBuffer) !== expectedSha256) {
+    throw new ContentError(`Checksum mismatch after move: ${to}`, 'CHECKSUM_MISMATCH');
+  }
+}
+
+/** Move root Markdown files into content/2026 and mark manifest entries migrated. */
+export async function migrate(rootDir, { dryRun = false, generatedAt = new Date().toISOString() } = {}) {
+  const root = path.resolve(rootDir);
+  let manifest;
+  try {
+    manifest = await readManifest(root);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    manifest = await inventory(root, { generatedAt });
+  }
+  const schema = await loadSchema(root);
+  const errors = validateAgainstSchema(manifest, schema);
+  if (errors.length > 0) {
+    throw new ContentError('Manifest failed schema validation', 'INVALID_MANIFEST', errors);
+  }
+
+  let moved = 0;
+  let skipped = 0;
+  for (const entry of manifest.entries) {
+    const source = path.join(root, entry.sourceFile);
+    const target = path.join(root, entry.targetFile);
+    assertSafeRelativePath(entry.sourceFile);
+    assertSafeRelativePath(entry.targetFile);
+
+    if (entry.status === 'migrated') {
+      if (!(await isFile(target))) {
+        throw new ContentError(`Migrated file missing at target: ${entry.targetFile}`, 'MISSING_FILE');
+      }
+      if (sha256(await fs.readFile(target)) !== entry.sha256) {
+        throw new ContentError(`Checksum mismatch at target: ${entry.targetFile}`, 'CHECKSUM_MISMATCH');
+      }
+      skipped += 1;
+      continue;
+    }
+    if (!(await isFile(source))) {
+      throw new ContentError(`Pending file missing at source: ${entry.sourceFile}`, 'MISSING_FILE');
+    }
+    if (sha256(await fs.readFile(source)) !== entry.sha256) {
+      throw new ContentError(`Source file changed since inventory: ${entry.sourceFile}`, 'CHECKSUM_MISMATCH');
+    }
+    if (dryRun) {
+      moved += 1;
+      continue;
+    }
+    await moveVerified(source, target, entry.sha256);
+    entry.status = 'migrated';
+    moved += 1;
+  }
+  if (!dryRun && moved > 0) {
+    manifest.generatedAt = generatedAt;
+    await writeManifest(root, manifest);
+  }
+  return { total: manifest.entries.length, moved, skipped, dryRun };
+}
