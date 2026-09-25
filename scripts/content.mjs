@@ -59,3 +59,33 @@ async function runVerify(root) {
   if (!result.ok) throw new ContentError('Verification failed', 'VERIFY_FAILED', result.errors);
   return { ok: true, checked: result.checked };
 }
+
+async function main(argv = process.argv.slice(2)) {
+  const args = parseArgs(argv);
+  if (args.help) {
+    process.stdout.write(USAGE);
+    return 0;
+  }
+  if (!args.command) throw new ContentError('Missing command', 'INVALID_ARGS');
+
+  const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const root = path.resolve(args.root ?? defaultRoot);
+  let result;
+  switch (args.command) {
+    case 'inventory': result = await runInventory(root); break;
+    case 'migrate': result = await migrate(root, { dryRun: args.dryRun }); break;
+    case 'rollback': result = await rollback(root, { dryRun: args.dryRun }); break;
+    case 'verify': result = await runVerify(root); break;
+  }
+  if (args.command === 'inventory') {
+    const manifest = await readManifest(root);
+    process.stdout.write(`Inventoried ${result.count} documents (${result.encoding.join(', ')}); manifest: data/content-manifest.json\n`);
+    process.stdout.write(`Sample: ${manifest.entries[0]?.originalName ?? '(none)'}\n`);
+  } else if (args.command === 'verify') {
+    process.stdout.write(`Verified ${result.checked} documents: OK\n`);
+  } else {
+    const verb = args.command === 'migrate' ? 'Migrated' : 'Restored';
+    process.stdout.write(`${verb} ${result.moved ?? result.restored}/${result.total} documents${args.dryRun ? ' (dry run)' : ''}\n`);
+  }
+  return 0;
+}
