@@ -78,3 +78,81 @@ export function detectEncoding(buffer) {
 }
 
 /** Detect CRLF, LF, mixed or no line endings. */
+export function detectLineEndings(buffer) {
+  if (!(buffer instanceof Buffer)) {
+    throw new ContentError('Line ending detection expects a Buffer', 'INVALID_BUFFER');
+  }
+  const text = buffer.toString('latin1');
+  const crlf = text.includes('\r\n');
+  const lf = text.replace(/\r\n/g, '').includes('\n');
+  const cr = text.replace(/\r\n/g, '').includes('\r');
+  if (crlf && (lf || cr)) return 'mixed';
+  if (crlf) return 'CRLF';
+  if (lf || cr) return 'LF';
+  return 'none';
+}
+
+export function sha256(buffer) {
+  return createHash('sha256').update(buffer).digest('hex');
+}
+
+/** Build one manifest entry from a raw file name and its bytes. */
+export function buildEntry(fileName, buffer, status = 'pending') {
+  const meta = parseDocumentName(fileName);
+  return {
+    id: meta.id,
+    originalName: fileName,
+    sourceFile: fileName,
+    targetFile: `${CONTENT_DIR}/${fileName}`,
+    sha256: sha256(buffer),
+    bytes: buffer.length,
+    encoding: detectEncoding(buffer),
+    lineEndings: detectLineEndings(buffer),
+    year: meta.year,
+    category: meta.category,
+    topic: meta.topic,
+    publisher: meta.publisher,
+    status,
+  };
+}
+
+async function isFile(filePath) {
+  try {
+    return (await fs.lstat(filePath)).isFile();
+  } catch (error) {
+    if (error.code === 'ENOENT') return false;
+    throw error;
+  }
+}
+
+/** Scan root-level Markdown files and produce a deterministic manifest. */
+export async function inventory(rootDir, { generatedAt = new Date().toISOString() } = {}) {
+  const root = path.resolve(rootDir);
+  const names = (await fs.readdir(root, { withFileTypes: true }))
+    .filter((dirent) => dirent.isFile() && dirent.name.endsWith('.md'))
+    .map((dirent) => dirent.name)
+    .sort((a, b) => a.localeCompare(b, 'zh-CN'));
+
+  const entries = [];
+  const seen = new Set();
+  for (const name of names) {
+    const meta = parseDocumentName(name);
+    if (seen.has(meta.id)) {
+      throw new ContentError(`Duplicate content id: ${meta.id}`, 'DUPLICATE_ID', { name });
+    }
+    seen.add(meta.id);
+    const buffer = await fs.readFile(path.join(root, name));
+    entries.push(buildEntry(name, buffer, 'pending'));
+  }
+
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    generatedAt,
+    rootDir: '.',
+    contentDir: CONTENT_DIR,
+    count: entries.length,
+    entries,
+  };
+}
+
+/** Minimal JSON Schema (draft 2020-12 subset) validator with no external dependencies. */
