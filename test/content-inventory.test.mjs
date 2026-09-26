@@ -88,3 +88,26 @@ describe('binary inspection helpers', () => {
     }
   });
 });
+
+describe('schema validation', () => {
+  it('uses a valid JSON Schema draft 2020-12 document', async () => {
+    const schema = await loadSchema(process.cwd());
+    assert.equal(schema.$schema, 'https://json-schema.org/draft/2020-12/schema');
+    assert.equal(schema.properties.schemaVersion.const, '1.0.0');
+    assert.equal(schema.properties.contentDir.const, CONTENT_DIR);
+  });
+
+  it('reports missing fields, wrong types and unexpected properties', () => {
+    const schema = {
+      type: 'object',
+      required: ['a'],
+      additionalProperties: false,
+      properties: { a: { type: 'integer', minimum: 1 }, b: { enum: ['x', 'y'] } },
+    };
+    const errors = validateAgainstSchema({ a: 0, b: 'z', c: true }, schema);
+    assert.equal(errors.length, 3);
+    assert.match(errors[0], />= 1/);
+    assert.match(errors[1], /must be one of/);
+    assert.match(errors[2], /unexpected property/);
+  });
+});
