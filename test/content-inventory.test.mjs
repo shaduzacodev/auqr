@@ -38,3 +38,53 @@ async function makeFixture(files) {
   }
   return dir;
 }
+
+describe('parseDocumentName', () => {
+  it('parses year, category, topic and publisher', () => {
+    assert.deepEqual(parseDocumentName(SAMPLE_NAME), {
+      id: '2026百度迭代：新浪彩票app下载安装-央视并购',
+      year: '2026',
+      category: '百度迭代',
+      topic: '新浪彩票app下载安装',
+      publisher: '央视并购',
+    });
+  });
+
+  it('accepts names without a year prefix', () => {
+    const meta = parseDocumentName('一分钟速览：千亿888彩票app登录-必应图集.md');
+    assert.equal(meta.year, null);
+    assert.equal(meta.category, '一分钟速览');
+  });
+
+  it('rejects non-markdown, unsafe and malformed names', () => {
+    for (const bad of ['notes.txt', '../escape.md', 'no-separator.md', '2026：topic-pub.md', '2026cat：-pub.md', '']) {
+      assert.throws(() => parseDocumentName(bad), (err) => err instanceof ContentError && err.code === 'INVALID_NAME');
+    }
+  });
+});
+
+describe('binary inspection helpers', () => {
+  it('detects UTF-8, BOM and invalid encodings', () => {
+    assert.equal(detectEncoding(Buffer.from('中文', 'utf8')), 'utf-8');
+    assert.equal(detectEncoding(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('中文')])), 'utf-8-bom');
+    assert.equal(detectEncoding(Buffer.from([0xff, 0xfe, 0x41])), 'unknown');
+  });
+
+  it('detects CRLF, LF, mixed and none', () => {
+    assert.equal(detectLineEndings(Buffer.from('a\r\nb\r\n')), 'CRLF');
+    assert.equal(detectLineEndings(Buffer.from('a\nb\n')), 'LF');
+    assert.equal(detectLineEndings(Buffer.from('a\r\nb\n')), 'mixed');
+    assert.equal(detectLineEndings(Buffer.from('a')), 'none');
+  });
+
+  it('computes stable sha256 hex digests', () => {
+    assert.equal(sha256(Buffer.from('abc')), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+  });
+
+  it('rejects unsafe relative paths', () => {
+    assert.equal(assertSafeRelativePath('content/2026/a.md'), 'content/2026/a.md');
+    for (const bad of ['../a.md', '/abs/a.md', 'a\\b.md', 'content//a.md', '']) {
+      assert.throws(() => assertSafeRelativePath(bad), (err) => err.code === 'INVALID_PATH');
+    }
+  });
+});
