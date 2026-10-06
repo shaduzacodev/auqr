@@ -111,3 +111,85 @@ describe('schema validation', () => {
     assert.match(errors[2], /unexpected property/);
   });
 });
+
+describe('inventory / migrate / rollback / verify', () => {
+  let dir;
+  before(async () => {
+    dir = await makeFixture({
+      [SAMPLE_NAME]: SAMPLE_BODY,
+      '一分钟速览：千亿888彩票app登录-必应图集.md': 'plain text\r\n',
+    });
+  });
+  after(async () => {
+    if (dir) await fs.rm(dir, { recursive: true, force: true });
+  });
+
+  it('records original filename, encoding, checksum and metadata', async () => {
+    const manifest = await inventory(dir, { generatedAt: FIXED_TIME });
+    assert.equal(manifest.count, 2);
+    assert.equal(manifest.schemaVersion, '1.0.0');
+    assert.equal(manifest.contentDir, CONTENT_DIR);
+    const entry = manifest.entries.find((e) => e.originalName === SAMPLE_NAME);
+    assert.equal(entry.sha256, sha256(Buffer.from(SAMPLE_BODY)));
+    assert.equal(entry.bytes, Buffer.byteLength(SAMPLE_BODY));
+    assert.equal(entry.encoding, 'utf-8');
+    assert.equal(entry.lineEndings, 'CRLF');
+    assert.equal(entry.status, 'pending');
+    assert.equal(entry.targetFile, `${CONTENT_DIR}/${SAMPLE_NAME}`);
+    assert.equal(validateAgainstSchema(manifest, await loadSchema(dir)).length, 0);
+  });
+
+  it('migrates files with checksum verification and is idempotent', async () => {
+    const stdout = [];
+    const originalWrite = process.stdout.write;
+    const originalArgv = process.argv;
+    process.stdout.write = (chunk) => { stdout.push(String(chunk)); return true; };
+    try {
+      const cli = await import('../scripts/content.mjs');
+      process.argv = ['node', path.resolve('scripts/content.mjs'), '--root', dir, 'inventory'];
+      await cli.main(process.argv.slice(2));
+      process.argv = ['node', path.resolve('scripts/content.mjs'), '--root', dir, 'migrate', '--dry-run'];
+      await cli.main(process.argv.slice(2));
+      assert.ok(stdout.join('').includes('(dry run)'));
+      process.argv = ['node', path.resolve('scripts/content.mjs'), '--root', dir, 'migrate'];
+      await cli.main(process.argv.slice(2));
+      process.argv = ['node', path.resolve('scripts/content.mjs'), '--root', dir, 'verify'];
+      await cli.main(process.argv.slice(2));
+    } finally {
+      process.stdout.write = originalWrite;
+      process.argv = originalArgv;
+    }
+    assert.equal((await readManifest(dir)).entries.every((e) => e.status === 'migrated'), true);
+    assert.equal(await fs.readFile(path.join(dir, CONTENT_DIR, SAMPLE_NAME), 'utf8'), SAMPLE_BODY);
+    const second = await migrate(dir, { generatedAt: FIXED_TIME });
+    assert.equal(second.moved, 0);
+    assert.equal(second.skipped, 2);
+    assert.equal((await verify(dir)).ok, true);
+  });
+
+  it('detects tampering after migration', async () => {
+    const target = path.join(dir, CONTENT_DIR, SAMPLE_NAME);
+    await fs.appendFile(target, 'tampered\r\n');
+    const result = await verify(dir);
+    assert.equal(result.ok, false);
+    assert.match(result.errors.join('\n'), /checksum mismatch/);
+    await fs.writeFile(target, SAMPLE_BODY);
+    assert.equal((await verify(dir)).ok, true);
+  });
+
+  it('rolls back all files to root and preserves content', async () => {
+    const dry = await rollback(dir, { dryRun: true, generatedAt: FIXED_TIME });
+    assert.equal(dry.restored, 2);
+    assert.equal(dry.dryRun, true);
+    const result = await rollback(dir, { generatedAt: FIXED_TIME });
+    assert.equal(result.restored, 2);
+    assert.equal((await readManifest(dir)).entries.every((e) => e.status === 'pending'), true);
+    assert.equal(await fs.readFile(path.join(dir, SAMPLE_NAME), 'utf8'), SAMPLE_BODY);
+    assert.equal((await verify(dir)).ok, true);
+  });
+
+  it('refuses to migrate when a pending source changed', async () => {
+    await fs.appendFile(path.join(dir, SAMPLE_NAME), 'changed\r\n');
+    await assert.rejects(() => migrate(dir), (err) => err.code === 'CHECKSUM_MISMATCH');
+  });
+});
