@@ -193,3 +193,44 @@ describe('inventory / migrate / rollback / verify', () => {
     await assert.rejects(() => migrate(dir), (err) => err.code === 'CHECKSUM_MISMATCH');
   });
 });
+
+describe('CLI argument parsing', () => {
+  it('parses commands and flags', () => {
+    assert.deepEqual(parseArgs(['migrate', '--root', 'tmp', '--dry-run']), {
+      command: 'migrate', root: 'tmp', dryRun: true, help: false,
+    });
+  });
+
+  it('rejects unknown commands and missing root value', () => {
+    assert.throws(() => parseArgs(['unknown']), (err) => err.code === 'INVALID_ARGS');
+    assert.throws(() => parseArgs(['--root', '--dry-run', 'verify']), (err) => err.code === 'INVALID_ARGS');
+  });
+});
+
+describe('baseline repository manifest', () => {
+  it('is valid and consistent with root documents', async () => {
+    const manifest = await readManifest(process.cwd());
+    const schema = await loadSchema(process.cwd());
+    assert.equal(validateAgainstSchema(manifest, schema).length, 0);
+    assert.equal(manifest.count, 500);
+    assert.equal(new Set(manifest.entries.map((e) => e.sha256)).size, 500);
+    assert.equal(manifest.entries.every((e) => e.encoding === 'utf-8' && e.lineEndings === 'CRLF'), true);
+    assert.equal((await verify(process.cwd())).ok, true);
+  });
+
+  it('records focus sample documents with parsed metadata', async () => {
+    const manifest = await readManifest(process.cwd());
+    const samples = [
+      ['2026百度迭代：新浪彩票app下载安装-央视并购.md', '新浪彩票app下载安装'],
+      ['2026百科科普：新彩网APP下载最新版-消费财经.md', '新彩网APP下载最新版'],
+      ['2026彩民公告：新网购平台-网易经济.md', '新网购平台'],
+      ['2026第一观察：万彩网手机版app登录-虎嗅刊登.md', '万彩网手机版app登录'],
+    ];
+    for (const [name, topic] of samples) {
+      const entry = manifest.entries.find((e) => e.originalName === name);
+      assert.ok(entry, `missing ${name}`);
+      assert.equal(entry.topic, topic);
+      assert.equal(entry.status, 'pending');
+    }
+  });
+});
