@@ -18,3 +18,12 @@ export const ERROR_CODES = Object.freeze({
   VERIFY_FAILED: 'VERIFY_FAILED',
   UNKNOWN: 'UNKNOWN',
 });
+
+export class ContentError extends Error {
+  constructor(message, code = ERROR_CODES.UNKNOWN, details = undefined) {
+    super(message);
+    this.name = 'ContentError';
+    this.code = ERROR_CODES[code] ? code : ERROR_CODES.UNKNOWN;
+    if (details !== undefined) this.details = details;
+  }
+}
