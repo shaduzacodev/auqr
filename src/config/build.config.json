@@ -1,0 +1,14 @@
+{
+  "version": "1.0.0",
+  "schemaVersion": "1.0.0",
+  "rootDir": ".",
+  "contentDir": "content/2026",
+  "manifestPath": "data/content-manifest.json",
+  "schemaPath": "src/config/content-schema.json",
+  "outputDir": "dist/content",
+  "documentIndexFile": "INDEX.md",
+  "lintReportFile": "lint-report.json",
+  "encoding": "utf-8",
+  "lineEndings": "CRLF",
+  "sortLocale": "zh-CN"
+}
