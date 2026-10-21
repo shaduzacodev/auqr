@@ -21,3 +21,33 @@ export function detectEncoding(buffer) {
 }
 
 /** Detect CRLF, LF, mixed or no line endings. */
+export function detectLineEndings(buffer) {
+  if (!(buffer instanceof Buffer)) {
+    throw new ContentError('Line ending detection expects a Buffer', ERROR_CODES.INVALID_BUFFER);
+  }
+  const text = buffer.toString('latin1');
+  const crlf = text.includes('\r\n');
+  const stripped = text.replace(/\r\n/g, '');
+  const lf = stripped.includes('\n');
+  const cr = stripped.includes('\r');
+  if (crlf && (lf || cr)) return 'mixed';
+  if (crlf) return 'CRLF';
+  if (lf || cr) return 'LF';
+  return 'none';
+}
+
+export function sha256(buffer) {
+  if (!(buffer instanceof Buffer)) {
+    throw new ContentError('Checksum expects a Buffer', ERROR_CODES.INVALID_BUFFER);
+  }
+  return createHash('sha256').update(buffer).digest('hex');
+}
+
+export async function isFile(filePath) {
+  try {
+    return (await fs.lstat(filePath)).isFile();
+  } catch (error) {
+    if (error.code === 'ENOENT') return false;
+    throw error;
+  }
+}
