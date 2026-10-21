@@ -61,3 +61,84 @@ export async function build(rootDir = undefined, options = {}) {
     lineEndings: config.lineEndings ?? 'CRLF',
   };
 }
+
+/**
+ * Validate manifest, source files and parsed documents without writing output.
+ * Returns a structured report; never throws for content-level failures.
+ */
+export async function lint(rootDir = undefined, options = {}) {
+  const errors = [];
+  let config;
+  try {
+    config = await loadBuildConfig(rootDir ?? options.rootDir, options.configPath);
+  } catch (error) {
+    return {
+      ok: false,
+      checked: 0,
+      errors: [{ code: error.code ?? ERROR_CODES.UNKNOWN, message: error.message }],
+    };
+  }
+  let schema;
+  try {
+    schema = await readJsonFile(config._paths.schema, ERROR_CODES.INVALID_SCHEMA);
+  } catch (error) {
+    return { ok: false, checked: 0, errors: [{ code: error.code, message: error.message }] };
+  }
+
+  let manifest;
+  try {
+    manifest = await readJsonFile(config._paths.manifest, ERROR_CODES.INVALID_MANIFEST);
+    assertValidManifest(manifest, schema);
+    validateManifestIntegrity(manifest);
+  } catch (error) {
+    return {
+      ok: false,
+      checked: 0,
+      errors: [error instanceof ContentError
+        ? { code: error.code, message: error.message, details: error.details }
+        : { code: ERROR_CODES.INVALID_MANIFEST, message: error.message }],
+    };
+  }
+
+  let checked = 0;
+  for (const entry of manifest.entries) {
+    checked += 1;
+    const file = resolveFromRoot(config.rootDir, entry.status === 'migrated' ? entry.targetFile : entry.sourceFile);
+    let document;
+    try {
+      document = await loadDocument(file);
+    } catch (error) {
+      errors.push({ code: error.code ?? ERROR_CODES.MISSING_FILE, file: entry.originalName, message: error.message });
+      continue;
+    }
+    if (document.sha256 !== entry.sha256) {
+      errors.push({ code: ERROR_CODES.CHECKSUM_MISMATCH, file: entry.originalName, message: 'checksum mismatch' });
+    }
+    if (document.encoding !== entry.encoding) {
+      errors.push({ code: ERROR_CODES.UNSUPPORTED_ENCODING, file: entry.originalName, message: 'encoding changed' });
+    }
+    if (document.lineEndings !== entry.lineEndings) {
+      errors.push({ code: ERROR_CODES.INVALID_DOCUMENT, file: entry.originalName, message: 'line endings changed' });
+    }
+    if (document.bytes !== entry.bytes) {
+      errors.push({ code: ERROR_CODES.INVALID_DOCUMENT, file: entry.originalName, message: 'byte size changed' });
+    }
+    try {
+      const parsed = parseDocument(document.text, entry.originalName);
+      if (parsed.id !== entry.id || parsed.year !== entry.year || parsed.category !== entry.category
+        || parsed.topic !== entry.topic || parsed.publisher !== entry.publisher) {
+        errors.push({ code: ERROR_CODES.INVALID_NAME, file: entry.originalName, message: 'manifest metadata mismatch' });
+      }
+      validateDocument(parsed);
+    } catch (error) {
+      errors.push({ code: error.code ?? ERROR_CODES.INVALID_DOCUMENT, file: entry.originalName, message: error.message });
+    }
+  }
+
+  return {
+    ok: errors.length === 0,
+    checked,
+    errors,
+    reportText: options.includeReport ? renderLintReport({ ok: errors.length === 0, checked, errors }) : undefined,
+  };
+}
