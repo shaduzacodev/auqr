@@ -98,3 +98,35 @@ export async function loadDocument(filePath) {
 }
 
 /** Load every .md document directly under rootDir in deterministic locale order. */
+export async function loadDocuments(rootDir, { includeSubdirs = false } = {}) {
+  const root = path.resolve(rootDir);
+  let dirents;
+  try {
+    dirents = await fs.readdir(root, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      throw new ContentError(`Content directory not found: ${root}`, ERROR_CODES.MISSING_FILE, { file: root });
+    }
+    throw new ContentError(`Unable to read content directory ${root}: ${error.message}`, ERROR_CODES.INVALID_PATH, { file: root });
+  }
+  const names = dirents
+    .filter((d) => d.name.endsWith('.md') && (d.isFile() || (includeSubdirs && d.isDirectory())))
+    .map((d) => d.name)
+    .sort((a, b) => a.localeCompare(b, 'zh-CN'));
+  const documents = [];
+  for (const name of names) {
+    const relative = assertSafeRelativePath(name);
+    documents.push(await loadDocument(path.join(root, relative)));
+  }
+  return documents;
+}
+
+/** Write a file atomically via a temporary sibling file. */
+export async function writeFileAtomic(filePath, content) {
+  const absolute = path.resolve(filePath);
+  await fs.mkdir(path.dirname(absolute), { recursive: true });
+  const tmp = `${absolute}.tmp`;
+  await fs.writeFile(tmp, content, 'utf8');
+  await fs.rename(tmp, absolute);
+  return absolute;
+}
