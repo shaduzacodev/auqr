@@ -142,3 +142,15 @@ export async function lint(rootDir = undefined, options = {}) {
     reportText: options.includeReport ? renderLintReport({ ok: errors.length === 0, checked, errors }) : undefined,
   };
 }
+
+/** Render a single document with the configured line-ending and encoding rules. */
+export async function renderFile(filePath, options = {}) {
+  const document = await loadDocument(filePath);
+  const parsed = validateDocument(parseDocument(document.text, path.basename(document.file)));
+  return renderDocument(parsed, {
+    lineEndings: options.lineEndings ?? detectLineEndings(document.buffer),
+    encoding: options.encoding ?? detectEncoding(document.buffer),
+  });
+}
+
+export { ContentError, ERROR_CODES, validateAgainstSchema, parseDocumentName, sha256 };
