@@ -51,3 +51,23 @@ export async function isFile(filePath) {
     throw error;
   }
 }
+
+/** Read a JSON file with structured errors. */
+export async function readJsonFile(filePath, code = ERROR_CODES.INVALID_CONFIG) {
+  let raw;
+  try {
+    raw = await fs.readFile(filePath, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      throw new ContentError(`File not found: ${filePath}`, ERROR_CODES.MISSING_FILE, { file: filePath });
+    }
+    throw new ContentError(`Unable to read file ${filePath}: ${error.message}`, code, { file: filePath });
+  }
+  try {
+    return JSON.parse(raw);
+  } catch (error) {
+    throw new ContentError(`Invalid JSON in ${filePath}: ${error.message}`, code, { file: filePath });
+  }
+}
+
+/** Load one document from disk, preserving original bytes and line endings. */
