@@ -27,3 +27,12 @@ export class ContentError extends Error {
     if (details !== undefined) this.details = details;
   }
 }
+
+/** Convert any thrown value into a structured error with a known code. */
+export function toContentError(error, fallbackCode = ERROR_CODES.UNKNOWN) {
+  if (error instanceof ContentError) return error;
+  if (error instanceof Error) {
+    return new ContentError(error.message, error.code && ERROR_CODES[error.code] ? error.code : fallbackCode);
+  }
+  return new ContentError(String(error), fallbackCode);
+}
