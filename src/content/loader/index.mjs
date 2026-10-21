@@ -71,3 +71,30 @@ export async function readJsonFile(filePath, code = ERROR_CODES.INVALID_CONFIG) 
 }
 
 /** Load one document from disk, preserving original bytes and line endings. */
+export async function loadDocument(filePath) {
+  const absolute = path.resolve(filePath);
+  let buffer;
+  try {
+    buffer = await fs.readFile(absolute);
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      throw new ContentError(`Document not found: ${absolute}`, ERROR_CODES.MISSING_FILE, { file: absolute });
+    }
+    throw new ContentError(`Unable to read document ${absolute}: ${error.message}`, ERROR_CODES.INVALID_DOCUMENT, { file: absolute });
+  }
+  const encoding = detectEncoding(buffer);
+  if (encoding === 'unknown') {
+    throw new ContentError(`Unsupported encoding in document: ${absolute}`, ERROR_CODES.UNSUPPORTED_ENCODING, { file: absolute });
+  }
+  return {
+    file: absolute,
+    buffer,
+    text: buffer.toString('utf8').replace(/^\uFEFF/, ''),
+    encoding,
+    lineEndings: detectLineEndings(buffer),
+    bytes: buffer.length,
+    sha256: sha256(buffer),
+  };
+}
+
+/** Load every .md document directly under rootDir in deterministic locale order. */
