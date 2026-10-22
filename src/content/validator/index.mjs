@@ -110,3 +110,29 @@ export function validateDocument(parsed) {
   }
   return parsed;
 }
+
+/** Validate manifest internal consistency (count, duplicate ids, safe paths). */
+export function validateManifestIntegrity(manifest) {
+  const errors = [];
+  if (!manifest || !Array.isArray(manifest.entries)) {
+    throw new ContentError('Manifest entries must be an array', ERROR_CODES.INVALID_MANIFEST);
+  }
+  if (manifest.count !== manifest.entries.length) {
+    errors.push(`count ${manifest.count} does not match ${manifest.entries.length} entries`);
+  }
+  const seen = new Set();
+  for (const entry of manifest.entries) {
+    if (seen.has(entry.id)) errors.push(`duplicate content id: ${entry.id}`);
+    seen.add(entry.id);
+    const file = entry.status === 'migrated' ? entry.targetFile : entry.sourceFile;
+    try {
+      assertSafeRelativePath(file);
+    } catch (error) {
+      errors.push(`${entry.originalName}: ${error.message}`);
+    }
+  }
+  if (errors.length > 0) {
+    throw new ContentError('Manifest integrity check failed', ERROR_CODES.INVALID_MANIFEST, errors);
+  }
+  return manifest;
+}
