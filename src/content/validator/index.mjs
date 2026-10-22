@@ -92,3 +92,21 @@ export function assertValidManifest(manifest, schema) {
   }
   return manifest;
 }
+
+/** Validate a parsed document's structural invariants. */
+export function validateDocument(parsed) {
+  const errors = [];
+  if (!parsed || typeof parsed !== 'object') {
+    throw new ContentError('Parsed document must be an object', ERROR_CODES.INVALID_DOCUMENT);
+  }
+  if (!parsed.id || !parsed.category || !parsed.topic || !parsed.publisher) {
+    errors.push('missing required metadata fields');
+  }
+  if (parsed.updatedAt && Number.isNaN(Date.parse(parsed.updatedAt.replace(' ', 'T')))) {
+    errors.push(`invalid updatedAt: ${parsed.updatedAt}`);
+  }
+  if (errors.length > 0) {
+    throw new ContentError(`Invalid document: ${parsed.fileName ?? 'unknown'}`, ERROR_CODES.INVALID_DOCUMENT, errors);
+  }
+  return parsed;
+}
