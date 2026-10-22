@@ -10,3 +10,19 @@ export function resolveEol(lineEndings = 'CRLF') {
   }
   return eol;
 }
+
+/**
+ * Render a parsed document back to Markdown while preserving the original line
+ * sequence, trailing newline and BOM (lossless round-trip of source semantics).
+ */
+export function renderDocument(parsed, { lineEndings = 'CRLF', encoding = 'utf-8' } = {}) {
+  if (!parsed || !Array.isArray(parsed.lines)) {
+    throw new ContentError('renderDocument expects a parsed document with lines', ERROR_CODES.RENDER_FAILED);
+  }
+  const eol = resolveEol(lineEndings);
+  const body = parsed.lines.join(eol);
+  const bom = encoding === 'utf-8-bom' ? '\uFEFF' : '';
+  return `${bom}${body}`;
+}
+
+/** Render a deterministic Markdown index for a collection of parsed documents. */
