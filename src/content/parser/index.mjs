@@ -103,3 +103,7 @@ export function parseJson(raw, code = ERROR_CODES.INVALID_CONFIG, label = 'JSON'
     throw new ContentError(`Invalid ${label}: ${error.message}`, code);
   }
 }
+
+export function documentTitle(parsed) {
+  return path.basename(parsed.fileName, '.md');
+}
