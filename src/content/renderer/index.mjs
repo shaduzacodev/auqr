@@ -26,3 +26,16 @@ export function renderDocument(parsed, { lineEndings = 'CRLF', encoding = 'utf-8
 }
 
 /** Render a deterministic Markdown index for a collection of parsed documents. */
+export function renderIndex(documents, { title = '# Content Index', eol = '\r\n' } = {}) {
+  if (!Array.isArray(documents)) {
+    throw new ContentError('renderIndex expects an array of documents', ERROR_CODES.RENDER_FAILED);
+  }
+  const sorted = [...documents].sort((a, b) => String(a.id).localeCompare(String(b.id), 'zh-CN'));
+  const lines = [title, '', `Total: ${sorted.length}`, '', '| ID | Category | Topic | Publisher | Updated |', '| --- | --- | --- | --- | --- |'];
+  for (const doc of sorted) {
+    const cells = [doc.id, doc.category, doc.topic, doc.publisher, doc.updatedAt ?? '']
+      .map((value) => String(value ?? '').replaceAll('|', '\\|').replaceAll('\r', ' ').replaceAll('\n', ' '));
+    lines.push(`| ${cells.join(' | ')} |`);
+  }
+  return `${lines.join(eol)}${eol}`;
+}
