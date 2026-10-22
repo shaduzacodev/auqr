@@ -41,3 +41,53 @@ function toLf(text) {
 }
 
 /** Parse the structured sections of one Markdown document. */
+export function parseDocument(text, fileName = 'unknown.md') {
+  if (typeof text !== 'string') {
+    throw new ContentError('Document text must be a string', ERROR_CODES.INVALID_DOCUMENT, { fileName });
+  }
+  const meta = parseDocumentName(fileName);
+  const lines = toLf(text).split('\n');
+  const promo = [];
+  const body = [];
+  const news = [];
+  let updatedAt = null;
+  let inNews = false;
+
+  for (const line of lines) {
+    if (line.includes(NEWS_MARKER)) {
+      inNews = true;
+      continue;
+    }
+    const timeMatch = UPDATED_AT_RE.exec(line.trim());
+    if (timeMatch && !updatedAt) {
+      updatedAt = timeMatch[1];
+      continue;
+    }
+    if (!inNews && PROMO_LINE_RE.test(line)) {
+      promo.push(line.trim());
+      continue;
+    }
+    if (inNews) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      const newsMatch = NEWS_TITLE_RE.exec(trimmed);
+      if (newsMatch) {
+        news.push({ title: newsMatch[1].trim(), summary: newsMatch[2].trim() });
+      }
+      continue;
+    }
+    body.push(line);
+  }
+
+  return {
+    ...meta,
+    fileName,
+    updatedAt,
+    promo,
+    body,
+    news,
+    lines,
+    bodyText: body.join('\n').trim(),
+    lineCount: lines.length,
+  };
+}
