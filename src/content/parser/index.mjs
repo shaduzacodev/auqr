@@ -91,3 +91,15 @@ export function parseDocument(text, fileName = 'unknown.md') {
     lineCount: lines.length,
   };
 }
+
+/** Parse manifest or build config JSON with a caller-supplied error code. */
+export function parseJson(raw, code = ERROR_CODES.INVALID_CONFIG, label = 'JSON') {
+  if (typeof raw !== 'string') {
+    throw new ContentError(`${label} must be a string`, code);
+  }
+  try {
+    return JSON.parse(raw);
+  } catch (error) {
+    throw new ContentError(`Invalid ${label}: ${error.message}`, code);
+  }
+}
