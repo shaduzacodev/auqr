@@ -83,3 +83,12 @@ export function validateAgainstSchema(value, schema, rootSchema = schema, pathLa
   }
   return errors;
 }
+
+/** Throw a structured error when a manifest fails schema validation. */
+export function assertValidManifest(manifest, schema) {
+  const errors = validateAgainstSchema(manifest, schema);
+  if (errors.length > 0) {
+    throw new ContentError('Manifest failed schema validation', ERROR_CODES.INVALID_MANIFEST, errors);
+  }
+  return manifest;
+}
