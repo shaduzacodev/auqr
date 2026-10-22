@@ -49,3 +49,21 @@ export function renderLintReport(report) {
 }
 
 /** Produce every build artifact (rendered Markdown + index) in memory. */
+export function renderArtifacts(documents, config) {
+  if (!Array.isArray(documents)) {
+    throw new ContentError('renderArtifacts expects an array of documents', ERROR_CODES.RENDER_FAILED);
+  }
+  const lineEndings = config?.lineEndings ?? 'CRLF';
+  const indexFile = config?.documentIndexFile ?? 'INDEX.md';
+  const eol = resolveEol(lineEndings);
+  const indexContent = renderIndex(documents, { eol });
+  const artifacts = documents.map(({ document, parsed }) => ({
+    relativePath: path.posix.join(config.outputDir ?? 'dist/content', path.basename(parsed.fileName)),
+    content: renderDocument(parsed, { lineEndings, encoding: document.encoding }),
+  }));
+  artifacts.push({
+    relativePath: path.posix.join(config.outputDir ?? 'dist/content', indexFile),
+    content: indexContent,
+  });
+  return artifacts;
+}
