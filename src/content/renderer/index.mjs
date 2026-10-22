@@ -39,3 +39,13 @@ export function renderIndex(documents, { title = '# Content Index', eol = '\r\n'
   }
   return `${lines.join(eol)}${eol}`;
 }
+
+/** Render structured lint results as deterministic JSON. */
+export function renderLintReport(report) {
+  if (!report || typeof report !== 'object') {
+    throw new ContentError('renderLintReport expects a report object', ERROR_CODES.RENDER_FAILED);
+  }
+  return `${JSON.stringify(report, null, 2)}\n`;
+}
+
+/** Produce every build artifact (rendered Markdown + index) in memory. */
