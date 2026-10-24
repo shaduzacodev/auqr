@@ -26,3 +26,35 @@ Options:
   --help, -h         Show this help message
 `;
 
+export function parseArgs(argv) {
+  const args = {
+    command: null, root: null, dir: null, schema: DEFAULT_SCHEMA,
+    limit: null, sample: null, report: null, dryRun: false, help: false,
+  };
+  const valueOptions = new Set(['--root', '--dir', '--schema', '--limit', '--sample', '--report']);
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i];
+    if (token === '--help' || token === '-h') args.help = true;
+    else if (token === '--dry-run') args.dryRun = true;
+    else if (valueOptions.has(token)) {
+      const value = argv[++i];
+      if (!value || value.startsWith('--')) throw new ContentError(`${token} requires a value`, ERROR_CODES.INVALID_ARGS);
+      if (token === '--limit') {
+        const n = Number(value);
+        if (!Number.isInteger(n) || n < 1) throw new ContentError('--limit must be a positive integer', ERROR_CODES.INVALID_ARGS);
+        args.limit = n;
+      } else if (token === '--sample') {
+        args.sample = value.split(',').map((s) => s.trim()).filter(Boolean);
+        if (args.sample.length === 0) throw new ContentError('--sample requires at least one filename', ERROR_CODES.INVALID_ARGS);
+      } else {
+        args[token.slice(2)] = value;
+      }
+    } else if (!args.command && (token === 'normalize' || token === 'lint')) args.command = token;
+    else throw new ContentError(`Unknown argument: ${token}`, ERROR_CODES.INVALID_ARGS);
+  }
+  if (args.sample && args.limit !== null) {
+    throw new ContentError('--sample and --limit cannot be combined', ERROR_CODES.INVALID_ARGS);
+  }
+  return args;
+}
+
