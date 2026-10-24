@@ -94,3 +94,48 @@ async function loadInputs(targetDir, names) {
   }
   return documents;
 }
+
+export async function main(argv = process.argv.slice(2)) {
+  const args = parseArgs(argv);
+  if (args.help) {
+    process.stdout.write(USAGE);
+    return 0;
+  }
+  if (!args.command) throw new ContentError('Missing command', ERROR_CODES.INVALID_ARGS);
+  const root = path.resolve(args.root ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'));
+  const schema = await readJsonFile(path.resolve(root, args.schema), ERROR_CODES.INVALID_SCHEMA);
+  const { targetDir, names } = await collectTargets(root, args.dir, args);
+  const documents = await loadInputs(targetDir, names);
+
+  if (args.command === 'lint') {
+    const result = lintCollection(documents, schema);
+    if (args.report) {
+      await writeFileAtomic(path.resolve(root, args.report), renderLintReport(result));
+    }
+    if (!result.ok) {
+      throw new ContentError(`Frontmatter lint failed with ${result.errors.length} error(s)`, ERROR_CODES.INVALID_FRONTMATTER, result.errors);
+    }
+    process.stdout.write(`Frontmatter lint OK: ${result.checked} documents\n`);
+    return 0;
+  }
+
+  const normalized = normalizeCollection(documents, schema);
+  let written = 0;
+  if (!args.dryRun) {
+    for (const item of normalized.documents) {
+      const bytes = Buffer.from(item.text, 'utf8');
+      await writeFileAtomic(path.join(targetDir, item.fileName), bytes);
+      written += 1;
+    }
+  }
+  const errorCount = normalized.errors.length + (normalized.documents.length + normalized.errors.length < documents.length ? 1 : 0);
+  if (errorCount > 0) {
+    const allErrors = [...normalized.errors];
+    if (normalized.documents.length + normalized.errors.length < documents.length) {
+      allErrors.push('normalizeCollection dropped one or more documents');
+    }
+    throw new ContentError(`Frontmatter normalization failed for ${errorCount} document(s)`, ERROR_CODES.INVALID_FRONTMATTER, allErrors);
+  }
+  process.stdout.write(`Normalized ${normalized.documents.length}/${documents.length} documents${args.dryRun ? ' (dry run)' : ''}\n`);
+  return written;
+}
