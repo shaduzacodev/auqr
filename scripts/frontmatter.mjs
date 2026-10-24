@@ -139,3 +139,14 @@ export async function main(argv = process.argv.slice(2)) {
   process.stdout.write(`Normalized ${normalized.documents.length}/${documents.length} documents${args.dryRun ? ' (dry run)' : ''}\n`);
   return written;
 }
+
+const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isDirectRun) {
+  main().catch((error) => {
+    const detail = error instanceof ContentError && error.details
+      ? `\n${Array.isArray(error.details) ? error.details.join('\n') : JSON.stringify(error.details)}`
+      : '';
+    process.stderr.write(`Error [${error.code ?? 'UNKNOWN'}]: ${error.message}${detail}\n`);
+    process.exitCode = 1;
+  });
+}
