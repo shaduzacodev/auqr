@@ -58,3 +58,39 @@ export function parseArgs(argv) {
   return args;
 }
 
+async function collectTargets(root, dir, { limit, sample }) {
+  const targetDir = path.resolve(root, dir ?? '.');
+  let names;
+  try {
+    const { readdir } = await import('node:fs/promises');
+    names = (await readdir(targetDir, { withFileTypes: true }))
+      .filter((d) => d.isFile() && d.name.endsWith('.md'))
+      .map((d) => d.name)
+      .sort((a, b) => a.localeCompare(b, 'zh-CN'));
+  } catch (error) {
+    throw new ContentError(`Unable to read Markdown directory ${targetDir}: ${error.message}`, ERROR_CODES.MISSING_FILE, { dir: targetDir });
+  }
+  let selected = sample ? names.filter((n) => sample.includes(n)) : names;
+  if (sample) {
+    const missing = sample.filter((n) => !names.includes(n));
+    if (missing.length > 0) {
+      throw new ContentError(`Sample files not found: ${missing.join(', ')}`, ERROR_CODES.MISSING_FILE, { missing });
+    }
+  }
+  if (limit !== null) selected = selected.slice(0, limit);
+  return { targetDir, names: selected };
+}
+
+async function loadInputs(targetDir, names) {
+  const { readFile } = await import('node:fs/promises');
+  const documents = [];
+  for (const fileName of names) {
+    const buffer = await readFile(path.join(targetDir, fileName));
+    documents.push({
+      fileName,
+      text: buffer.toString('utf8').replace(/^\uFEFF/, ''),
+      hash: buffer.toString('hex'),
+    });
+  }
+  return documents;
+}
