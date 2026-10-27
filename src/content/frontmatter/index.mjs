@@ -105,3 +105,49 @@ export function parseFrontmatter(text, fileName = 'unknown.md') {
 }
 
 /** Validate frontmatter against the JSON schema plus semantic lint rules. */
+export function validateFrontmatter(data, schema, { fileName = 'unknown.md', seenSlugs = null } = {}) {
+  const errors = validateAgainstSchema(data, schema).map((message) => `${fileName}: ${message}`);
+  for (const field of FRONTMATTER_REQUIRED_FIELDS) {
+    const value = data[field];
+    if (typeof value !== 'string' || value.trim().length === 0) {
+      const code = field === 'source'
+        ? ERROR_CODES.MISSING_SOURCE
+        : field === 'slug'
+          ? ERROR_CODES.DUPLICATE_SLUG
+          : ERROR_CODES.INVALID_FRONTMATTER;
+      errors.push(`${fileName}: ${code === ERROR_CODES.MISSING_SOURCE ? 'missing source' : `missing required field "${field}"`} (${code})`);
+    }
+  }
+  if (typeof data.slug === 'string' && data.slug.length > 0 && !SLUG_RE.test(data.slug)) {
+    errors.push(`${fileName}: invalid slug "${data.slug}" (${ERROR_CODES.DUPLICATE_SLUG})`);
+  }
+  if (typeof data.published_at === 'string' && data.published_at.length > 0 && !isValidPublishedAt(data.published_at)) {
+    errors.push(`${fileName}: invalid published_at "${data.published_at}" (${ERROR_CODES.INVALID_DATE})`);
+  }
+  if (data.status !== undefined && !FRONTMATTER_STATUS.includes(data.status)) {
+    errors.push(`${fileName}: invalid status "${data.status}" (${ERROR_CODES.INVALID_STATUS})`);
+  }
+  if (seenSlugs && typeof data.slug === 'string' && seenSlugs.has(data.slug)) {
+    errors.push(`${fileName}: duplicate slug "${data.slug}" (${ERROR_CODES.DUPLICATE_SLUG})`);
+  }
+  return errors;
+}
+
+/** Serialize frontmatter fields in canonical order with quoted values where needed. */
+export function serializeFrontmatter(data) {
+  const lines = [FRONTMATTER_DELIMITER];
+  for (const key of FRONTMATTER_REQUIRED_FIELDS) {
+    const value = data[key];
+    if (value === undefined || value === null) {
+      throw new ContentError(`Cannot serialize frontmatter without "${key}"`, ERROR_CODES.INVALID_FRONTMATTER, { key });
+    }
+    const text = String(value).trim();
+    if (/[:#"'{}\[\]]/.test(text) || /^\s|\s$/.test(text)) {
+      lines.push(`${key}: "${text.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`);
+    } else {
+      lines.push(`${key}: ${text}`);
+    }
+  }
+  lines.push(FRONTMATTER_DELIMITER);
+  return lines;
+}
