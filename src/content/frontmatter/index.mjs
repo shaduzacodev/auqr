@@ -31,3 +31,25 @@ export function isValidPublishedAt(value) {
 }
 
 /** Split raw Markdown text into frontmatter field lines, body lines and metadata. */
+export function splitFrontmatter(text, fileName = 'unknown.md') {
+  if (typeof text !== 'string') {
+    throw new ContentError('Document text must be a string', ERROR_CODES.INVALID_DOCUMENT, { fileName });
+  }
+  const normalized = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const lines = normalized.split('\n');
+  if (lines[0] !== FRONTMATTER_DELIMITER) {
+    return { hasFrontmatter: false, lines, bodyStart: 0, rawLines: [] };
+  }
+  const end = lines.indexOf(FRONTMATTER_DELIMITER, 1);
+  if (end === -1) {
+    throw new ContentError('Unterminated frontmatter delimiter', ERROR_CODES.INVALID_FRONTMATTER, { fileName });
+  }
+  return {
+    hasFrontmatter: true,
+    lines,
+    bodyStart: end + 1,
+    rawLines: lines.slice(1, end),
+  };
+}
+
+/** Parse frontmatter into a plain object, preserving order and rejecting duplicate keys. */
