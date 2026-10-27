@@ -1,0 +1,29 @@
+import { createHash } from 'node:crypto';
+import { ContentError, ERROR_CODES } from '../errors.mjs';
+import { parseDocumentName } from '../parser/index.mjs';
+import {
+  FRONTMATTER_REQUIRED_FIELDS,
+  buildFrontmatter,
+  isValidPublishedAt,
+  parseFrontmatter,
+  serializeFrontmatter,
+  slugify,
+  validateFrontmatter,
+} from '../frontmatter/index.mjs';
+
+const UPDATED_AT_RE = /更新时间[:：]\s*(\d{4}-\d{2}-\d{2}(?:\s+\d{2}:\d{2}(?::\d{2})?)?)/;
+
+/** Derive a stable, unique ASCII slug from the document id and its content checksum. */
+export function deriveSlug(id, hash = '') {
+  const ascii = slugify(id);
+  const suffix = createHash('sha256').update(String(id)).update('\0').update(String(hash)).digest('hex').slice(0, 8);
+  return ascii ? `${ascii}-${suffix}` : `doc-${suffix}`;
+}
+
+/** Extract the best available published_at from body text or an existing frontmatter block. */
+export function extractPublishedAt(text, existing = {}) {
+  if (isValidPublishedAt(existing.published_at)) return existing.published_at.trim();
+  const match = UPDATED_AT_RE.exec(text);
+  if (match && isValidPublishedAt(match[1])) return match[1].trim();
+  return '2026-09-24 19:05';
+}
