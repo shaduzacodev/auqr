@@ -53,3 +53,55 @@ export function splitFrontmatter(text, fileName = 'unknown.md') {
 }
 
 /** Parse frontmatter into a plain object, preserving order and rejecting duplicate keys. */
+export function parseFrontmatter(text, fileName = 'unknown.md') {
+  const split = splitFrontmatter(text, fileName);
+  if (!split.hasFrontmatter) {
+    return { hasFrontmatter: false, data: {}, bodyLines: split.lines, bodyStart: 0, rawLines: [] };
+  }
+  const data = {};
+  const seen = new Set();
+  const errors = [];
+  for (let i = 0; i < split.rawLines.length; i += 1) {
+    const raw = split.rawLines[i];
+    const lineNo = i + 2;
+    if (!raw.trim()) continue;
+    const match = FRONTMATTER_LINE_RE.exec(raw);
+    if (!match) {
+      errors.push(`line ${lineNo}: invalid frontmatter line "${raw}"`);
+      continue;
+    }
+    const [, key, rawValue] = match;
+    if (seen.has(key)) {
+      errors.push(`line ${lineNo}: duplicate key "${key}"`);
+      continue;
+    }
+    seen.add(key);
+    if (!FRONTMATTER_ALLOWED_FIELDS.has(key)) {
+      errors.push(`line ${lineNo}: unknown key "${key}"`);
+      continue;
+    }
+    const trimmed = rawValue.trim();
+    const quoted = /^(['"])(.*)\1$/.exec(trimmed);
+    if (quoted && quoted[1] === '"') {
+      data[key] = quoted[2].replaceAll('\\"', '"').replaceAll('\\\\', '\\');
+    } else if (quoted) {
+      data[key] = quoted[2];
+    } else if (trimmed.includes('"') || trimmed.includes("'")) {
+      errors.push(`line ${lineNo}: unbalanced quotes for "${key}"`);
+    } else {
+      data[key] = trimmed;
+    }
+  }
+  if (errors.length > 0) {
+    throw new ContentError(`Malformed frontmatter in ${fileName}`, ERROR_CODES.INVALID_FRONTMATTER, errors);
+  }
+  return {
+    hasFrontmatter: true,
+    data,
+    bodyLines: split.lines.slice(split.bodyStart),
+    bodyStart: split.bodyStart,
+    rawLines: split.rawLines,
+  };
+}
+
+/** Validate frontmatter against the JSON schema plus semantic lint rules. */
