@@ -151,3 +151,35 @@ export function serializeFrontmatter(data) {
   lines.push(FRONTMATTER_DELIMITER);
   return lines;
 }
+
+/** Build canonical frontmatter from filename-derived metadata and an explicit source/published_at. */
+export function buildFrontmatter(meta, { source, publishedAt, status = 'draft', title, slug }) {
+  if (!source || typeof source !== 'string' || !source.trim()) {
+    throw new ContentError('Missing source for frontmatter', ERROR_CODES.MISSING_SOURCE, { file: meta?.fileName });
+  }
+  if (!isValidPublishedAt(publishedAt)) {
+    throw new ContentError(`Invalid published_at: ${String(publishedAt)}`, ERROR_CODES.INVALID_DATE, { file: meta?.fileName });
+  }
+  if (!FRONTMATTER_STATUS.includes(status)) {
+    throw new ContentError(`Invalid status: ${String(status)}`, ERROR_CODES.INVALID_STATUS, { file: meta?.fileName });
+  }
+  return {
+    title: title ?? meta.id ?? meta.topic,
+    slug: slug ?? slugify(meta.id ?? meta.topic),
+    category: meta.category,
+    source: source.trim(),
+    topic: meta.topic,
+    published_at: publishedAt.trim(),
+    status,
+  };
+}
+
+/** Convert arbitrary Unicode text into a lowercase ASCII slug fallback. */
+export function slugify(text) {
+  return String(text ?? '')
+    .normalize('NFKD')
+    .replace(/[^\x00-\x7F]+/g, ' ')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
