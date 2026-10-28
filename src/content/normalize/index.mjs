@@ -38,3 +38,40 @@ export function extractSource(meta, existing = {}) {
 }
 
 /** Normalize one document by prepending canonical frontmatter while preserving all body lines. */
+export function normalizeDocument(text, fileName, schema, { hash = '', status = 'draft', slug = null } = {}) {
+  const meta = parseDocumentName(fileName);
+  let parsed;
+  try {
+    parsed = parseFrontmatter(text, fileName);
+  } catch (error) {
+    if (error.code !== ERROR_CODES.INVALID_FRONTMATTER) throw error;
+    // Rebuild from malformed frontmatter only if body still parses; otherwise propagate.
+    throw error;
+  }
+  const existing = parsed.hasFrontmatter ? parsed.data : {};
+  const bodyLines = parsed.bodyLines;
+  const frontmatter = buildFrontmatter(meta, {
+    source: extractSource(meta, existing),
+    publishedAt: extractPublishedAt(bodyLines.join('\n'), existing),
+    status: existing.status ?? status,
+    slug: slug ?? (existing.slug && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(existing.slug) ? existing.slug : deriveSlug(meta.id, hash)),
+    title: existing.title ?? meta.id,
+  });
+  const errors = validateFrontmatter(frontmatter, schema, { fileName });
+  if (errors.length > 0) {
+    throw new ContentError(`Normalized frontmatter failed validation for ${fileName}`, ERROR_CODES.INVALID_FRONTMATTER, errors);
+  }
+  const body = bodyLines.join('\n');
+  const prefix = serializeFrontmatter(frontmatter).join('\n');
+  const normalizedText = `${prefix}\n${body}`;
+  return {
+    fileName,
+    frontmatter,
+    bodyLines,
+    body,
+    text: normalizedText,
+    lines: normalizedText.split('\n'),
+  };
+}
+
+/** Normalize a whole collection, guaranteeing unique slugs and reporting all lint errors. */
