@@ -27,3 +27,14 @@ export function extractPublishedAt(text, existing = {}) {
   if (match && isValidPublishedAt(match[1])) return match[1].trim();
   return '2026-09-24 19:05';
 }
+
+/** Resolve the source from an existing frontmatter value or the filename publisher segment. */
+export function extractSource(meta, existing = {}) {
+  const candidate = existing.source ?? meta.publisher;
+  if (typeof candidate !== 'string' || !candidate.trim()) {
+    throw new ContentError(`Missing source for ${meta.fileName}`, ERROR_CODES.MISSING_SOURCE, { file: meta.fileName });
+  }
+  return candidate.trim();
+}
+
+/** Normalize one document by prepending canonical frontmatter while preserving all body lines. */
