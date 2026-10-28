@@ -75,3 +75,37 @@ export function normalizeDocument(text, fileName, schema, { hash = '', status = 
 }
 
 /** Normalize a whole collection, guaranteeing unique slugs and reporting all lint errors. */
+export function normalizeCollection(documents, schema, options = {}) {
+  if (!Array.isArray(documents)) {
+    throw new ContentError('normalizeCollection expects an array of documents', ERROR_CODES.INVALID_DOCUMENT);
+  }
+  const usedSlugs = new Set();
+  const results = [];
+  const errors = [];
+  for (const { fileName, text, hash = '', status } of documents) {
+    try {
+      const candidate = normalizeDocument(text, fileName, schema, { hash, status });
+      let slug = candidate.frontmatter.slug;
+      if (usedSlugs.has(slug)) {
+        slug = deriveSlug(candidate.frontmatter.title, `${hash}:${fileName}`);
+      }
+      if (usedSlugs.has(slug)) {
+        errors.push(`${fileName}: unable to allocate a unique slug (${ERROR_CODES.DUPLICATE_SLUG})`);
+        continue;
+      }
+      if (slug !== candidate.frontmatter.slug) {
+        candidate.frontmatter = { ...candidate.frontmatter, slug };
+        const prefix = serializeFrontmatter(candidate.frontmatter).join('\n');
+        candidate.text = `${prefix}\n${candidate.body}`;
+        candidate.lines = candidate.text.split('\n');
+      }
+      usedSlugs.add(slug);
+      results.push(candidate);
+    } catch (error) {
+      errors.push(`${fileName}: ${error.message}${error.details ? ` (${[].concat(error.details).join('; ')})` : ''}`);
+    }
+  }
+  return { documents: results, errors, slugs: usedSlugs };
+}
+
+/** Lint frontmatter of a document collection without modifying any files. */
