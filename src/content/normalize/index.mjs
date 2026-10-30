@@ -109,3 +109,32 @@ export function normalizeCollection(documents, schema, options = {}) {
 }
 
 /** Lint frontmatter of a document collection without modifying any files. */
+export function lintCollection(documents, schema) {
+  const errors = [];
+  const seenSlugs = new Map();
+  for (const { fileName, text, required = true } of documents) {
+    let parsed;
+    try {
+      parsed = parseFrontmatter(text, fileName);
+    } catch (error) {
+      errors.push(`${fileName}: ${error.message} (${error.code})`);
+      continue;
+    }
+    if (!parsed.hasFrontmatter) {
+      if (required) errors.push(`${fileName}: missing frontmatter (${ERROR_CODES.INVALID_FRONTMATTER})`);
+      continue;
+    }
+    const fieldErrors = validateFrontmatter(parsed.data, schema, { fileName, seenSlugs: seenSlugs.has(parsed.data.slug) ? seenSlugs : null });
+    errors.push(...fieldErrors);
+    if (typeof parsed.data.slug === 'string' && parsed.data.slug) {
+      if (seenSlugs.has(parsed.data.slug)) {
+        errors.push(`${fileName}: duplicate slug "${parsed.data.slug}" with ${seenSlugs.get(parsed.data.slug)} (${ERROR_CODES.DUPLICATE_SLUG})`);
+      } else {
+        seenSlugs.set(parsed.data.slug, fileName);
+      }
+    }
+  }
+  return { ok: errors.length === 0, checked: documents.length, errors };
+}
+
+export { FRONTMATTER_REQUIRED_FIELDS };
