@@ -83,9 +83,12 @@ export function toContentError(error, fallbackCode = ERROR_CODES.UNKNOWN) {
   return new ContentError(String(error), fallbackCode);
 }
 
-/** Format a structured error for CLI stderr output. */
+/** Format a single structured error for CLI stderr output. */
 export function formatError(error) {
   const err = toContentError(error);
+  const location = err.context?.file
+    ? `${err.context.file}${err.context.line ? `:${err.context.line}` : ''}: `
+    : '';
   const detail = err.details
     ? `\n${Array.isArray(err.details) ? err.details.join('\n') : JSON.stringify(err.details)}`
     : '';
