@@ -54,11 +54,31 @@ export class ContentError extends Error {
   }
 }
 
+/** Construct a typed error bound to a specific file and line, for aggregation. */
+export function contentError(code, message, { file, line, details } = {}) {
+  const context = {};
+  if (file !== undefined) context.file = file;
+  if (line !== undefined) context.line = line;
+  return new ContentError(
+    message,
+    ERROR_CODES[code] ? code : ERROR_CODES.UNKNOWN,
+    details,
+    Object.keys(context).length > 0 ? context : undefined,
+  );
+}
+
 /** Convert any thrown value into a structured error with a known code. */
 export function toContentError(error, fallbackCode = ERROR_CODES.UNKNOWN) {
   if (error instanceof ContentError) return error;
   if (error instanceof Error) {
-    return new ContentError(error.message, error.code && ERROR_CODES[error.code] ? error.code : fallbackCode);
+    const err = new ContentError(
+      error.message,
+      error.code && ERROR_CODES[error.code] ? error.code : fallbackCode,
+    );
+    if (error.file !== undefined || error.line !== undefined) {
+      err.context = { file: error.file, line: error.line };
+    }
+    return err;
   }
   return new ContentError(String(error), fallbackCode);
 }
