@@ -45,11 +45,12 @@ export const BOUNDARY_ERROR_CODES = Object.freeze([
 ]);
 
 export class ContentError extends Error {
-  constructor(message, code = ERROR_CODES.UNKNOWN, details = undefined) {
+  constructor(message, code = ERROR_CODES.UNKNOWN, details = undefined, context = undefined) {
     super(message);
     this.name = 'ContentError';
     this.code = ERROR_CODES[code] ? code : ERROR_CODES.UNKNOWN;
     if (details !== undefined) this.details = details;
+    if (context !== undefined) this.context = context;
   }
 }
 
