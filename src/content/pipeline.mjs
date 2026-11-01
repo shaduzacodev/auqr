@@ -23,7 +23,7 @@ import { ErrorCollector, normalizeError } from './errors/aggregate.mjs';
 import { renderArtifacts, renderDocument, renderLintReport } from './renderer/index.mjs';
 
 /** Collect and parse every document according to config (contentDir, else rootDir). */
-export async function collectDocuments(config) {
+export async function collectDocuments(config, { strict = false, collector = null } = {}) {
   const contentDir = config._paths.contentDir;
   let documents;
   try {
@@ -38,10 +38,33 @@ export async function collectDocuments(config) {
       throw error;
     }
   }
-  return documents.map((document) => ({
-    document,
-    parsed: validateDocument(parseDocument(document.text, path.basename(document.file))),
-  }));
+  const collected = [];
+  for (const document of documents) {
+    const fileName = path.basename(document.file);
+    try {
+      if (document.buffer.length === 0) {
+        throw new ContentError('Document is empty (0 bytes)', ERROR_CODES.EMPTY_DOCUMENT, { file: fileName });
+      }
+      if (document.buffer.length > BOUNDARY_LIMITS.MAX_DOCUMENT_BYTES) {
+        throw new ContentError(
+          `Document exceeds ${BOUNDARY_LIMITS.MAX_DOCUMENT_BYTES} bytes`,
+          ERROR_CODES.INVALID_DOCUMENT,
+          { file: fileName },
+        );
+      }
+      const parsed = parseDocument(document.text, fileName);
+      const checked = validateDocument(parsed);
+      if (collector) collector.add(checked.issues, fileName);
+      else if (strict && checked.issues.length > 0) {
+        throw new ContentError(`Invalid document: ${fileName}`, ERROR_CODES.INVALID_DOCUMENT, checked.issues);
+      }
+      collected.push({ document, parsed });
+    } catch (error) {
+      if (collector) collector.add(error, fileName);
+      else throw error;
+    }
+  }
+  return collected;
 }
 
 /** Build all rendered Markdown artifacts from the configured content set. */
