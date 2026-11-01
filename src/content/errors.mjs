@@ -21,8 +21,28 @@ export const ERROR_CODES = Object.freeze({
   TARGET_EXISTS: 'TARGET_EXISTS',
   RENDER_FAILED: 'RENDER_FAILED',
   VERIFY_FAILED: 'VERIFY_FAILED',
+  EMPTY_DOCUMENT: 'EMPTY_DOCUMENT',
+  INVALID_TITLE: 'INVALID_TITLE',
+  INVALID_LINK: 'INVALID_LINK',
+  ERROR_LIMIT_EXCEEDED: 'ERROR_LIMIT_EXCEEDED',
   UNKNOWN: 'UNKNOWN',
 });
+
+/** Codes that identify a content-level boundary violation in a per-file report. */
+export const BOUNDARY_ERROR_CODES = Object.freeze([
+  'EMPTY_DOCUMENT',
+  'INVALID_FRONTMATTER',
+  'INVALID_TITLE',
+  'INVALID_NAME',
+  'DUPLICATE_SLUG',
+  'INVALID_DATE',
+  'INVALID_STATUS',
+  'MISSING_SOURCE',
+  'INVALID_LINK',
+  'UNSUPPORTED_ENCODING',
+  'INVALID_DOCUMENT',
+  'DUPLICATE_ID',
+]);
 
 export class ContentError extends Error {
   constructor(message, code = ERROR_CODES.UNKNOWN, details = undefined) {
