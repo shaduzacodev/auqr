@@ -92,5 +92,11 @@ export function formatError(error) {
   const detail = err.details
     ? `\n${Array.isArray(err.details) ? err.details.join('\n') : JSON.stringify(err.details)}`
     : '';
-  return `Error [${err.code}]: ${err.message}${detail}`;
+  return `Error [${err.code}]: ${location}${err.message}${detail}`;
+}
+
+/** Format every error of an aggregated report as stable, human-readable lines. */
+export function formatErrors(errors) {
+  const list = Array.isArray(errors) ? errors : [errors];
+  return list.map((error) => formatError(error)).join('\n');
 }
