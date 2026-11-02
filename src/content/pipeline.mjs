@@ -107,17 +107,15 @@ export async function lint(rootDir = undefined, options = {}) {
   try {
     config = await loadBuildConfig(rootDir ?? options.rootDir, options.configPath);
   } catch (error) {
-    return {
-      ok: false,
-      checked: 0,
-      errors: [{ code: error.code ?? ERROR_CODES.UNKNOWN, message: error.message }],
-    };
+    collector.add(error);
+    return collector.toReport({ checked: 0, durationMs: Date.now() - started });
   }
   let schema;
   try {
     schema = await readJsonFile(config._paths.schema, ERROR_CODES.INVALID_SCHEMA);
   } catch (error) {
-    return { ok: false, checked: 0, errors: [{ code: error.code, message: error.message }] };
+    collector.add(error);
+    return collector.toReport({ checked: 0, durationMs: Date.now() - started });
   }
 
   let manifest;
