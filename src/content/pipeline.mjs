@@ -70,7 +70,16 @@ export async function collectDocuments(config, { strict = false, collector = nul
 /** Build all rendered Markdown artifacts from the configured content set. */
 export async function build(rootDir = undefined, options = {}) {
   const config = await loadBuildConfig(rootDir ?? options.rootDir, options.configPath);
-  const collected = await collectDocuments(config);
+  const collector = new ErrorCollector();
+  const collected = await collectDocuments(config, { collector });
+  if (collector.count > 0) {
+    const report = collector.toReport({ checked: collected.length });
+    throw new ContentError(
+      `Build aborted: ${collector.count} error(s) across ${collector.failedFiles} file(s)`,
+      ERROR_CODES.INVALID_DOCUMENT,
+      report.errors,
+    );
+  }
   const artifacts = renderArtifacts(collected, config);
   const written = [];
   for (const artifact of artifacts) {
@@ -92,7 +101,8 @@ export async function build(rootDir = undefined, options = {}) {
  * Returns a structured report; never throws for content-level failures.
  */
 export async function lint(rootDir = undefined, options = {}) {
-  const errors = [];
+  const started = Date.now();
+  const collector = new ErrorCollector();
   let config;
   try {
     config = await loadBuildConfig(rootDir ?? options.rootDir, options.configPath);
