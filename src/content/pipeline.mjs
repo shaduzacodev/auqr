@@ -124,15 +124,11 @@ export async function lint(rootDir = undefined, options = {}) {
     assertValidManifest(manifest, schema);
     validateManifestIntegrity(manifest);
   } catch (error) {
-    return {
-      ok: false,
-      checked: 0,
-      errors: [error instanceof ContentError
-        ? { code: error.code, message: error.message, details: error.details }
-        : { code: ERROR_CODES.INVALID_MANIFEST, message: error.message }],
-    };
+    collector.add(error);
+    return collector.toReport({ checked: 0, durationMs: Date.now() - started });
   }
 
+  const seenSlugs = new Map();
   let checked = 0;
   for (const entry of manifest.entries) {
     checked += 1;
