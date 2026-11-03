@@ -139,7 +139,19 @@ export async function lint(rootDir = undefined, options = {}) {
     try {
       document = await loadDocument(file);
     } catch (error) {
-      errors.push({ code: error.code ?? ERROR_CODES.MISSING_FILE, file: entry.originalName, message: error.message });
+      collector.add(error, entry.originalName);
+      continue;
+    }
+    if (document.buffer.length === 0) {
+      collector.add(new ContentError('Document is empty (0 bytes)', ERROR_CODES.EMPTY_DOCUMENT, { file: entry.originalName }));
+      continue;
+    }
+    if (document.buffer.length > BOUNDARY_LIMITS.MAX_DOCUMENT_BYTES) {
+      collector.add(new ContentError(
+        `Document exceeds ${BOUNDARY_LIMITS.MAX_DOCUMENT_BYTES} bytes`,
+        ERROR_CODES.INVALID_DOCUMENT,
+        { file: entry.originalName },
+      ));
       continue;
     }
     if (document.sha256 !== entry.sha256) {
