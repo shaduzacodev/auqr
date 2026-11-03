@@ -130,7 +130,9 @@ export async function lint(rootDir = undefined, options = {}) {
 
   const seenSlugs = new Map();
   let checked = 0;
+  const maxErrors = Number.isInteger(options.maxErrors) && options.maxErrors > 0 ? options.maxErrors : 0;
   for (const entry of manifest.entries) {
+    if (maxErrors > 0 && collector.count > maxErrors) break;
     checked += 1;
     const file = resolveFromRoot(config.rootDir, entry.status === 'migrated' ? entry.targetFile : entry.sourceFile);
     let document;
