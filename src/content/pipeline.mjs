@@ -175,7 +175,7 @@ export async function lint(rootDir = undefined, options = {}) {
       const checkedDoc = validateDocument(parsed);
       collector.add(checkedDoc.issues, entry.originalName);
     } catch (error) {
-      errors.push({ code: error.code ?? ERROR_CODES.INVALID_DOCUMENT, file: entry.originalName, message: error.message });
+      collector.add(error, entry.originalName);
     }
   }
 
