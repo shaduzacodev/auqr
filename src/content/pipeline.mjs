@@ -164,7 +164,7 @@ export async function lint(rootDir = undefined, options = {}) {
       collector.add(new ContentError('line endings changed', ERROR_CODES.INVALID_DOCUMENT, undefined, { file: entry.originalName }));
     }
     if (document.bytes !== entry.bytes) {
-      errors.push({ code: ERROR_CODES.INVALID_DOCUMENT, file: entry.originalName, message: 'byte size changed' });
+      collector.add(new ContentError('byte size changed', ERROR_CODES.INVALID_DOCUMENT, undefined, { file: entry.originalName }));
     }
     try {
       const parsed = parseDocument(document.text, entry.originalName);
