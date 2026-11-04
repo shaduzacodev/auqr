@@ -179,12 +179,12 @@ export async function lint(rootDir = undefined, options = {}) {
     }
   }
 
-  return {
-    ok: errors.length === 0,
-    checked,
-    errors,
-    reportText: options.includeReport ? renderLintReport({ ok: errors.length === 0, checked, errors }) : undefined,
-  };
+  const report = collector.toReport({ checked, maxErrors, durationMs: Date.now() - started });
+  if (options.includeReport) report.reportText = renderLintReport(report);
+  if (options.reportPath) {
+    await writeFileAtomic(resolveFromRoot(config.rootDir, options.reportPath), renderLintReport(report));
+  }
+  return report;
 }
 
 /** Render a single document with the configured line-ending and encoding rules. */
