@@ -167,7 +167,7 @@ export async function lint(rootDir = undefined, options = {}) {
       collector.add(new ContentError('byte size changed', ERROR_CODES.INVALID_DOCUMENT, undefined, { file: entry.originalName }));
     }
     try {
-      const parsed = parseDocument(document.text, entry.originalName);
+      const parsed = parseDocument(document.text, entry.originalName, { seenSlugs });
       if (parsed.id !== entry.id || parsed.year !== entry.year || parsed.category !== entry.category
         || parsed.topic !== entry.topic || parsed.publisher !== entry.publisher) {
         errors.push({ code: ERROR_CODES.INVALID_NAME, file: entry.originalName, message: 'manifest metadata mismatch' });
