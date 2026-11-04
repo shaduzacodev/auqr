@@ -170,7 +170,7 @@ export async function lint(rootDir = undefined, options = {}) {
       const parsed = parseDocument(document.text, entry.originalName, { seenSlugs });
       if (parsed.id !== entry.id || parsed.year !== entry.year || parsed.category !== entry.category
         || parsed.topic !== entry.topic || parsed.publisher !== entry.publisher) {
-        errors.push({ code: ERROR_CODES.INVALID_NAME, file: entry.originalName, message: 'manifest metadata mismatch' });
+        collector.add(new ContentError('manifest metadata mismatch', ERROR_CODES.INVALID_NAME, undefined, { file: entry.originalName }));
       }
       validateDocument(parsed);
     } catch (error) {
