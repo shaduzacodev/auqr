@@ -172,7 +172,8 @@ export async function lint(rootDir = undefined, options = {}) {
         || parsed.topic !== entry.topic || parsed.publisher !== entry.publisher) {
         collector.add(new ContentError('manifest metadata mismatch', ERROR_CODES.INVALID_NAME, undefined, { file: entry.originalName }));
       }
-      validateDocument(parsed);
+      const checkedDoc = validateDocument(parsed);
+      collector.add(checkedDoc.issues, entry.originalName);
     } catch (error) {
       errors.push({ code: error.code ?? ERROR_CODES.INVALID_DOCUMENT, file: entry.originalName, message: error.message });
     }
