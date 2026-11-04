@@ -158,7 +158,7 @@ export async function lint(rootDir = undefined, options = {}) {
       collector.add(new ContentError('checksum mismatch', ERROR_CODES.CHECKSUM_MISMATCH, undefined, { file: entry.originalName }));
     }
     if (document.encoding !== entry.encoding) {
-      errors.push({ code: ERROR_CODES.UNSUPPORTED_ENCODING, file: entry.originalName, message: 'encoding changed' });
+      collector.add(new ContentError('encoding changed', ERROR_CODES.UNSUPPORTED_ENCODING, undefined, { file: entry.originalName }));
     }
     if (document.lineEndings !== entry.lineEndings) {
       errors.push({ code: ERROR_CODES.INVALID_DOCUMENT, file: entry.originalName, message: 'line endings changed' });
