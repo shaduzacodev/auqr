@@ -190,7 +190,15 @@ export async function lint(rootDir = undefined, options = {}) {
 /** Render a single document with the configured line-ending and encoding rules. */
 export async function renderFile(filePath, options = {}) {
   const document = await loadDocument(filePath);
-  const parsed = validateDocument(parseDocument(document.text, path.basename(document.file)));
+  const fileName = path.basename(document.file);
+  const parsed = validateDocument(parseDocument(document.text, fileName));
+  if (!parsed.valid) {
+    throw new ContentError(
+      `Invalid document: ${fileName}`,
+      ERROR_CODES.INVALID_DOCUMENT,
+      parsed.issues.map((issue) => normalizeError(issue, fileName)),
+    );
+  }
   return renderDocument(parsed, {
     lineEndings: options.lineEndings ?? detectLineEndings(document.buffer),
     encoding: options.encoding ?? detectEncoding(document.buffer),
