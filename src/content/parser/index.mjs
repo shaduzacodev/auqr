@@ -139,7 +139,63 @@ export function parseDocument(text, fileName = 'unknown.md', options = {}) {
     throw new ContentError('Document text must be a string', ERROR_CODES.INVALID_DOCUMENT, { fileName });
   }
   const meta = parseDocumentName(fileName);
-  const lines = toLf(text).split('\n');
+  const diagnostics = [];
+  const decoded = stripBom(text);
+  const hasBom = text.startsWith('\uFEFF');
+  if (hasIllegalChars(decoded)) {
+    diagnostics.push(contentError(
+      ERROR_CODES.INVALID_DOCUMENT,
+      'document contains illegal control characters (NUL or C0/C1 controls)',
+      { file: fileName },
+    ));
+  }
+  const lines = toLf(decoded).split('\n');
+  const fm = parseFrontmatterLines(lines, fileName, diagnostics);
+
+  if (decoded.trim().length === 0 || fm.bodyStart >= lines.length && fm.data && Object.keys(fm.data).length === 0) {
+    diagnostics.push(contentError(
+      ERROR_CODES.EMPTY_DOCUMENT,
+      'document is empty or contains only whitespace/frontmatter',
+      { file: fileName },
+    ));
+  }
+
+  const title = fm.data.title ?? meta.id;
+  const titleCheck = validateTitle(title);
+  if (!titleCheck.ok) {
+    diagnostics.push(contentError(
+      titleCheck.code,
+      titleCheck.reason,
+      { file: fileName, line: fm.data.title !== undefined ? 2 : undefined },
+    ));
+  }
+  if (typeof fm.data.slug === 'string' && fm.data.slug.length > BOUNDARY_LIMITS.MAX_SLUG_LENGTH) {
+    diagnostics.push(contentError(
+      ERROR_CODES.INVALID_TITLE,
+      `slug exceeds ${BOUNDARY_LIMITS.MAX_SLUG_LENGTH} characters`,
+      { file: fileName },
+    ));
+  }
+  for (const issue of validateLinks(decoded, options.linkOptions)) {
+    diagnostics.push(contentError(
+      ERROR_CODES.INVALID_LINK,
+      issue.reason,
+      { file: fileName, details: issue.link },
+    ));
+  }
+  if (options.seenSlugs && typeof fm.data.slug === 'string' && fm.data.slug) {
+    const owner = options.seenSlugs.get(fm.data.slug);
+    if (owner && owner !== fileName) {
+      diagnostics.push(contentError(
+        ERROR_CODES.DUPLICATE_SLUG,
+        `duplicate slug "${fm.data.slug}" also used by ${owner}`,
+        { file: fileName },
+      ));
+    } else if (!owner) {
+      options.seenSlugs.set(fm.data.slug, fileName);
+    }
+  }
+
   const promo = [];
   const body = [];
   const news = [];
