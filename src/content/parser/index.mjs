@@ -16,6 +16,11 @@ const UPDATED_AT_RE = /更新时间[:：]\s*(\d{4}-\d{2}-\d{2}(?:\s+\d{2}:\d{2}(
 const PROMO_LINE_RE = /^✅信誉平台：/u;
 const NEWS_MARKER = '-----------------------热点新闻导读------------------------';
 const NEWS_TITLE_RE = /^原标题：(.+?)\s+简介：(.+?)(?:\s*\|\s*原文链接：.*)?$/u;
+const FRONTMATTER_DELIMITER = '---';
+const FRONTMATTER_LINE_RE = /^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.*)$/;
+const FRONTMATTER_ALLOWED = new Set([
+  'title', 'slug', 'category', 'source', 'topic', 'published_at', 'status',
+]);
 
 /** Parse `<year>?<category>：<topic>-<publisher>.md` into metadata fields. */
 export function parseDocumentName(fileName) {
