@@ -39,6 +39,11 @@ export function parseDocumentName(fileName) {
   if (fields.some((field) => !field || field.trim() !== field || field.length === 0)) {
     throw new ContentError(`Malformed metadata segments in: ${fileName}`, ERROR_CODES.INVALID_NAME);
   }
+  const title = `${year ?? ''}${category}：${topic}-${publisher}`;
+  const titleCheck = validateTitle(title);
+  if (!titleCheck.ok) {
+    throw new ContentError(`Invalid title derived from file name: ${titleCheck.reason}`, ERROR_CODES.INVALID_TITLE, { fileName });
+  }
   return {
     year: year ?? null,
     category,
