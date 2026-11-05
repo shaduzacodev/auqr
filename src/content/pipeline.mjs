@@ -205,4 +205,4 @@ export async function renderFile(filePath, options = {}) {
   });
 }
 
-export { ContentError, ERROR_CODES, validateAgainstSchema, parseDocumentName, sha256 };
+export { ContentError, ERROR_CODES, validateAgainstSchema, parseDocumentName, sha256, stripBom };
