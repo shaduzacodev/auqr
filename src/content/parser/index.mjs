@@ -1,5 +1,13 @@
 import path from 'node:path';
-import { ContentError, ERROR_CODES } from '../errors.mjs';
+import { ContentError, ERROR_CODES, contentError } from '../errors.mjs';
+import {
+  BOUNDARY_LIMITS,
+  hasIllegalChars,
+  stripBom,
+  validateFrontmatterField,
+  validateLinks,
+  validateTitle,
+} from '../validator/boundaries.mjs';
 
 const UNSAFE_NAME_RE = /[<>:"\\/|?*\x00-\x1f]/;
 const DOCUMENT_NAME_RE =
