@@ -58,8 +58,83 @@ function toLf(text) {
   return text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 }
 
-/** Parse the structured sections of one Markdown document. */
-export function parseDocument(text, fileName = 'unknown.md') {
+/**
+ * Parse a minimal frontmatter block into data and line-scoped diagnostics.
+ * Broken frontmatter is reported as a diagnostic rather than aborting the whole file.
+ */
+function parseFrontmatterLines(lines, fileName, diagnostics) {
+  if (lines[0] !== FRONTMATTER_DELIMITER) return { data: {}, bodyStart: 0, hasFrontmatter: false };
+  const end = lines.indexOf(FRONTMATTER_DELIMITER, 1);
+  if (end === -1) {
+    diagnostics.push(contentError(
+      ERROR_CODES.INVALID_FRONTMATTER,
+      'Unterminated frontmatter delimiter',
+      { file: fileName, line: 1 },
+    ));
+    return { data: {}, bodyStart: 1, hasFrontmatter: true };
+  }
+  if (end - 1 > BOUNDARY_LIMITS.MAX_FRONTMATTER_LINES) {
+    diagnostics.push(contentError(
+      ERROR_CODES.INVALID_FRONTMATTER,
+      `Frontmatter exceeds ${BOUNDARY_LIMITS.MAX_FRONTMATTER_LINES} lines`,
+      { file: fileName, line: 1 },
+    ));
+  }
+  const data = {};
+  const seen = new Set();
+  for (let i = 1; i < end; i += 1) {
+    const raw = lines[i];
+    const lineNo = i + 1;
+    if (!raw.trim()) continue;
+    const match = FRONTMATTER_LINE_RE.exec(raw);
+    if (!match) {
+      diagnostics.push(contentError(
+        ERROR_CODES.INVALID_FRONTMATTER,
+        `invalid frontmatter line "${raw.slice(0, 120)}"`,
+        { file: fileName, line: lineNo },
+      ));
+      continue;
+    }
+    const [, key, rawValue] = match;
+    const fieldCheck = validateFrontmatterField(key, rawValue, FRONTMATTER_ALLOWED);
+    if (!fieldCheck.ok) {
+      diagnostics.push(contentError(
+        ERROR_CODES.INVALID_FRONTMATTER,
+        fieldCheck.reason,
+        { file: fileName, line: lineNo },
+      ));
+      continue;
+    }
+    if (seen.has(key)) {
+      diagnostics.push(contentError(
+        ERROR_CODES.INVALID_FRONTMATTER,
+        `duplicate frontmatter key "${key}"`,
+        { file: fileName, line: lineNo },
+      ));
+      continue;
+    }
+    seen.add(key);
+    const trimmed = rawValue.trim();
+    const quoted = /^(['"])(.*)\1$/.exec(trimmed);
+    if (quoted && quoted[1] === '"') {
+      data[key] = quoted[2].replaceAll('\\"', '"').replaceAll('\\\\', '\\');
+    } else if (quoted) {
+      data[key] = quoted[2];
+    } else if (trimmed.includes('"') || trimmed.includes("'")) {
+      diagnostics.push(contentError(
+        ERROR_CODES.INVALID_FRONTMATTER,
+        `unbalanced quotes for "${key}"`,
+        { file: fileName, line: lineNo },
+      ));
+    } else {
+      data[key] = trimmed;
+    }
+  }
+  return { data, bodyStart: end + 1, hasFrontmatter: true };
+}
+
+/** Parse the structured sections and boundary diagnostics of one Markdown document. */
+export function parseDocument(text, fileName = 'unknown.md', options = {}) {
   if (typeof text !== 'string') {
     throw new ContentError('Document text must be a string', ERROR_CODES.INVALID_DOCUMENT, { fileName });
   }
