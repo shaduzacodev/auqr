@@ -232,6 +232,10 @@ export function parseDocument(text, fileName = 'unknown.md', options = {}) {
   return {
     ...meta,
     fileName,
+    title,
+    frontmatter: fm.data,
+    hasFrontmatter: fm.hasFrontmatter,
+    hasBom,
     updatedAt,
     promo,
     body,
