@@ -243,6 +243,7 @@ export function parseDocument(text, fileName = 'unknown.md', options = {}) {
     lines,
     bodyText: body.join('\n').trim(),
     lineCount: lines.length,
+    diagnostics,
   };
 }
 
