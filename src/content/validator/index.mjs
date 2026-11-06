@@ -50,6 +50,9 @@ export function validateAgainstSchema(value, schema, rootSchema = schema, pathLa
     if (typeof schema.minLength === 'number' && value.length < schema.minLength) {
       add(`must be at least ${schema.minLength} characters`);
     }
+    if (typeof schema.maxLength === 'number' && value.length > schema.maxLength) {
+      add(`must be at most ${schema.maxLength} characters`);
+    }
     if (schema.pattern && !new RegExp(schema.pattern).test(value)) {
       add(`does not match pattern ${schema.pattern}`);
     }
