@@ -1,5 +1,6 @@
 import { ContentError, ERROR_CODES, contentError } from '../errors.mjs';
 import { assertSafeRelativePath } from '../../config/resolve.mjs';
+import { BOUNDARY_LIMITS, validateTitle } from './boundaries.mjs';
 
 /** Minimal JSON Schema (draft 2020-12 subset) validator with no external dependencies. */
 export function validateAgainstSchema(value, schema, rootSchema = schema, pathLabel = '$') {
