@@ -202,7 +202,8 @@ export function parseDocument(text, fileName = 'unknown.md', options = {}) {
   let updatedAt = null;
   let inNews = false;
 
-  for (const line of lines) {
+  for (let i = fm.bodyStart; i < lines.length; i += 1) {
+    const line = lines[i];
     if (line.includes(NEWS_MARKER)) {
       inNews = true;
       continue;
