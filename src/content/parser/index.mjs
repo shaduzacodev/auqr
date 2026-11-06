@@ -260,5 +260,5 @@ export function parseJson(raw, code = ERROR_CODES.INVALID_CONFIG, label = 'JSON'
 }
 
 export function documentTitle(parsed) {
-  return path.basename(parsed.fileName, '.md');
+  return parsed?.title ?? path.basename(parsed?.fileName ?? 'unknown.md', '.md');
 }
