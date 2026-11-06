@@ -1,4 +1,4 @@
-import { ContentError, ERROR_CODES } from '../errors.mjs';
+import { ContentError, ERROR_CODES, contentError } from '../errors.mjs';
 import { assertSafeRelativePath } from '../../config/resolve.mjs';
 
 /** Minimal JSON Schema (draft 2020-12 subset) validator with no external dependencies. */
