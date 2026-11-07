@@ -112,6 +112,7 @@ export function validateDocument(parsed, { strict = false } = {}) {
   if (!parsed || typeof parsed !== 'object') {
     throw new ContentError('Parsed document must be an object', ERROR_CODES.INVALID_DOCUMENT);
   }
+  const issues = [];
   if (!parsed.id || !parsed.category || !parsed.topic || !parsed.publisher) {
     errors.push('missing required metadata fields');
   }
