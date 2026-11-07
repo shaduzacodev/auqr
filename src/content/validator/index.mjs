@@ -77,6 +77,10 @@ export function validateAgainstSchema(value, schema, rootSchema = schema, pathLa
     }
   }
   if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const entries = Object.entries(value);
+    if (Array.isArray(schema.maxProperties) && entries.length > schema.maxProperties) {
+      add(`must have at most ${schema.maxProperties} properties`);
+    }
     if (Array.isArray(schema.required)) {
       for (const key of schema.required) {
         if (!Object.prototype.hasOwnProperty.call(value, key)) add(`missing required property "${key}"`);
