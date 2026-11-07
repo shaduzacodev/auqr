@@ -107,9 +107,8 @@ export function assertValidManifest(manifest, schema) {
   return manifest;
 }
 
-/** Validate a parsed document's structural invariants. */
-export function validateDocument(parsed) {
-  const errors = [];
+/** Validate a parsed document's structural invariants and boundary diagnostics. */
+export function validateDocument(parsed, { strict = false } = {}) {
   if (!parsed || typeof parsed !== 'object') {
     throw new ContentError('Parsed document must be an object', ERROR_CODES.INVALID_DOCUMENT);
   }
