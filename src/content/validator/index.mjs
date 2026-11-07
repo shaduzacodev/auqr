@@ -63,6 +63,12 @@ export function validateAgainstSchema(value, schema, rootSchema = schema, pathLa
   if (typeof value === 'number' && typeof schema.minimum === 'number' && value < schema.minimum) {
     add(`must be >= ${schema.minimum}`);
   }
+  if (typeof value === 'number' && typeof schema.maximum === 'number' && value > schema.maximum) {
+    add(`must be <= ${schema.maximum}`);
+  }
+  if (Array.isArray(value) && typeof schema.maxItems === 'number' && value.length > schema.maxItems) {
+    add(`must have at most ${schema.maxItems} items`);
+  }
   if (Array.isArray(value)) {
     if (schema.items) {
       for (let i = 0; i < value.length; i += 1) {
