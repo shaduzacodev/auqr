@@ -119,8 +119,19 @@ export function validateDocument(parsed, { strict = false } = {}) {
   if (parsed.updatedAt && Number.isNaN(Date.parse(parsed.updatedAt.replace(' ', 'T')))) {
     issues.push(contentError(ERROR_CODES.INVALID_DATE, `invalid updatedAt: ${parsed.updatedAt}`, { file: parsed.fileName }));
   }
-  if (errors.length > 0) {
-    throw new ContentError(`Invalid document: ${parsed.fileName ?? 'unknown'}`, ERROR_CODES.INVALID_DOCUMENT, errors);
+  const title = parsed.title ?? parsed.id;
+  const titleCheck = validateTitle(title);
+  if (!titleCheck.ok) {
+    issues.push(contentError(titleCheck.code, titleCheck.reason, { file: parsed.fileName }));
+  }
+  if (Array.isArray(parsed.diagnostics)) {
+    issues.push(...parsed.diagnostics);
+  }
+  if (issues.length > BOUNDARY_LIMITS.MAX_ERRORS_PER_FILE) {
+    issues.length = BOUNDARY_LIMITS.MAX_ERRORS_PER_FILE;
+  }
+  if (issues.length > 0 && strict) {
+    throw new ContentError(`Invalid document: ${parsed.fileName ?? 'unknown'}`, ERROR_CODES.INVALID_DOCUMENT, issues);
   }
   return parsed;
 }
