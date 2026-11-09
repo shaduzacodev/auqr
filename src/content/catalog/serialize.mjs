@@ -72,3 +72,8 @@ export function canonicalStringify(value, { indent = 2 } = {}) {
   };
   return `${serialize(value, 0)}\n`;
 }
+
+/** Serialize a canonical JSON payload with a trailing newline. */
+export function serializeJson(value) {
+  return canonicalStringify(value);
+}
