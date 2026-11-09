@@ -133,7 +133,7 @@ export function validateDocument(parsed, { strict = false } = {}) {
   if (issues.length > 0 && strict) {
     throw new ContentError(`Invalid document: ${parsed.fileName ?? 'unknown'}`, ERROR_CODES.INVALID_DOCUMENT, issues);
   }
-  return parsed;
+  return { ...parsed, issues, valid: issues.length === 0 };
 }
 
 /** Validate manifest internal consistency (count, duplicate ids, safe paths). */
