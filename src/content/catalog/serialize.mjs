@@ -31,3 +31,9 @@ export function sortDeterministic(items, keyFn, tieBreaker = null) {
     return tieBreaker ? compareKeys(tieBreaker(a), tieBreaker(b)) : 0;
   });
 }
+
+/**
+ * JSON stringify with canonical key ordering and stable 2-space indentation.
+ * Keys are sorted by Unicode code point, never by locale, so repeated builds
+ * produce byte-identical output across environments.
+ */
