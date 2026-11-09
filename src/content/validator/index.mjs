@@ -114,7 +114,7 @@ export function validateDocument(parsed, { strict = false } = {}) {
   }
   const issues = [];
   if (!parsed.id || !parsed.category || !parsed.topic || !parsed.publisher) {
-    errors.push('missing required metadata fields');
+    issues.push(contentError(ERROR_CODES.INVALID_DOCUMENT, 'missing required metadata fields', { file: parsed.fileName }));
   }
   if (parsed.updatedAt && Number.isNaN(Date.parse(parsed.updatedAt.replace(' ', 'T')))) {
     errors.push(`invalid updatedAt: ${parsed.updatedAt}`);
