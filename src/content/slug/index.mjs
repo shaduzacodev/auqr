@@ -61,3 +61,27 @@ export function truncateSlug(slug, maxLength = DEFAULT_MAX_LENGTH) {
  * Pure CJK or emoji-only inputs fall back to `doc-<hash>` so every document
  * receives a valid, non-empty slug without losing determinism.
  */
+export function generateSlug(text, { maxLength = DEFAULT_MAX_LENGTH, disambiguator = '' } = {}) {
+  if (!Number.isInteger(maxLength) || maxLength < HASH_HEX_LENGTH + 2) {
+    throw new ContentError(`maxLength must be an integer >= ${HASH_HEX_LENGTH + 2}`, ERROR_CODES.INVALID_ARGS);
+  }
+  const source = String(text ?? '').trim();
+  const suffix = slugHash(source, disambiguator);
+  const base = truncateSlug(normalizeSlugTokens(source), maxLength - HASH_HEX_LENGTH - 1);
+  const slug = base ? `${base}-${suffix}` : `doc-${suffix}`;
+  if (!SLUG_PATTERN.test(slug) || slug.length > maxLength) {
+    throw new ContentError(`Generated invalid slug: ${slug}`, ERROR_CODES.DUPLICATE_SLUG);
+  }
+  return slug;
+}
+
+/** Return true when a slug conforms to the canonical ASCII pattern. */
+export function isValidSlug(slug) {
+  return typeof slug === 'string' && slug.length > 0 && slug.length <= DEFAULT_MAX_LENGTH && SLUG_PATTERN.test(slug);
+}
+
+/**
+ * Allocate collision-free slugs for a sequence of documents, preserving an
+ * existing valid slug when unique and otherwise appending a deterministic
+ * hash suffix derived from the source title and document identity.
+ */
