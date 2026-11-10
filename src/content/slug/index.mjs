@@ -85,3 +85,30 @@ export function isValidSlug(slug) {
  * existing valid slug when unique and otherwise appending a deterministic
  * hash suffix derived from the source title and document identity.
  */
+export function allocateSlugs(entries, { maxLength = DEFAULT_MAX_LENGTH } = {}) {
+  if (!Array.isArray(entries)) {
+    throw new ContentError('allocateSlugs expects an array of entries', ERROR_CODES.INVALID_DOCUMENT);
+  }
+  const used = new Map();
+  const allocated = [];
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object') {
+      throw new ContentError('allocateSlugs entries must be objects', ERROR_CODES.INVALID_DOCUMENT);
+    }
+    const key = String(entry.id ?? entry.fileName ?? entry.title ?? '');
+    const title = String(entry.title ?? key);
+    const candidate = isValidSlug(entry.slug) ? entry.slug : generateSlug(title, { maxLength });
+    let slug = candidate;
+    let attempt = 0;
+    while (used.has(slug)) {
+      attempt += 1;
+      slug = generateSlug(title, { maxLength, disambiguator: `${key}:${attempt}` });
+      if (attempt > 100) {
+        throw new ContentError(`Unable to allocate a unique slug for ${key}`, ERROR_CODES.DUPLICATE_SLUG, { file: key });
+      }
+    }
+    used.set(slug, key);
+    allocated.push({ ...entry, slug });
+  }
+  return allocated;
+}
