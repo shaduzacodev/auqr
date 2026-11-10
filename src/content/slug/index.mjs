@@ -46,3 +46,18 @@ export function slugHash(...parts) {
   for (const part of parts) hash.update(String(part)).update('\0');
   return hash.digest('hex').slice(0, HASH_HEX_LENGTH);
 }
+
+/** Truncate a slug to maxLength without trailing or double hyphens. */
+export function truncateSlug(slug, maxLength = DEFAULT_MAX_LENGTH) {
+  if (!Number.isInteger(maxLength) || maxLength < HASH_HEX_LENGTH + 2) {
+    throw new ContentError(`maxLength must be an integer >= ${HASH_HEX_LENGTH + 2}`, ERROR_CODES.INVALID_ARGS);
+  }
+  if (slug.length <= maxLength) return slug;
+  return slug.slice(0, maxLength).replace(/-+$/, '');
+}
+
+/**
+ * Generate a stable, lowercase ASCII slug from arbitrary Unicode text.
+ * Pure CJK or emoji-only inputs fall back to `doc-<hash>` so every document
+ * receives a valid, non-empty slug without losing determinism.
+ */
