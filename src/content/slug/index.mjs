@@ -23,3 +23,26 @@ const COMPAT_MAP = Object.freeze({
   'Ⅵ': 'VI', 'Ⅶ': 'VII', 'Ⅷ': 'VIII', 'Ⅸ': 'IX', 'Ⅹ': 'X',
   '№': 'no', '℡': 'tel', '℃': 'c', '℉': 'f',
 });
+
+/** Normalize text to NFC-compatible lowercase ASCII tokens separated by hyphens. */
+export function normalizeSlugTokens(text) {
+  if (typeof text !== 'string') return '';
+  const expanded = [...text.normalize('NFKC').normalize('NFKD')]
+    .map((ch) => COMPAT_MAP[ch] ?? ch)
+    .join('')
+    .normalize('NFC');
+  return expanded
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\x00-\x7F]+/g, ' ')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/** Compute a deterministic 8-hex-character digest suffix for disambiguation. */
+export function slugHash(...parts) {
+  const hash = createHash('sha256');
+  for (const part of parts) hash.update(String(part)).update('\0');
+  return hash.digest('hex').slice(0, HASH_HEX_LENGTH);
+}
