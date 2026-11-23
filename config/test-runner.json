@@ -1,0 +1,17 @@
+{
+  "version": "1.0.0",
+  "testDirectories": ["test", "tests/unit"],
+  "filePattern": "\\.test\\.mjs$",
+  "coverage": {
+    "enabled": true,
+    "include": ["src/**/*.mjs", "scripts/**/*.mjs"],
+    "exclude": ["src/cli/**/*.mjs"],
+    "thresholds": {
+      "lines": 55,
+      "branches": 40,
+      "functions": 55
+    }
+  },
+  "timeoutMs": 30000,
+  "reporter": "spec"
+}
