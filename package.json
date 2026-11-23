@@ -1,0 +1,16 @@
+{
+  "name": "auqr-content-pipeline",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Markdown content normalization, validation, indexing and lint tooling",
+  "scripts": {
+    "test": "node scripts/test.mjs",
+    "test:unit": "node scripts/test.mjs --coverage",
+    "test:quick": "node scripts/test.mjs --no-coverage",
+    "test:list": "node scripts/test.mjs --list"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
