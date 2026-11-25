@@ -64,3 +64,27 @@ export function validateRunnerConfig(config) {
   }
   return config;
 }
+
+/** Build the exact node CLI arguments for a validated config and CLI options. */
+export function buildNodeArgs(config, options = {}, rootDir = PROJECT_ROOT) {
+  const args = ['--test'];
+  const enableCoverage = options.coverage ?? config.coverage.enabled;
+  if (enableCoverage) {
+    args.push('--experimental-test-coverage');
+    for (const key of ['lines', 'branches', 'functions']) {
+      args.push(`--test-coverage-${key}=${config.coverage.thresholds[key]}`);
+    }
+    for (const include of config.coverage.include ?? []) {
+      args.push(`--test-coverage-include=${include}`);
+    }
+    for (const exclude of config.coverage.exclude ?? []) {
+      args.push(`--test-coverage-exclude=${exclude}`);
+    }
+  }
+  if (options.filter) args.push(`--test-name-pattern=${options.filter}`);
+  if (config.reporter) args.push(`--test-reporter=${config.reporter}`);
+  args.push(...config.testDirectories.map((dir) => path.resolve(rootDir, dir)));
+  return args;
+}
+
+/** Discover test files listed by a config, used by --list and config validation tests. */
