@@ -122,3 +122,36 @@ const USAGE = [
   '  -h, --help            Show this help message',
 ].join('\n');
 
+export async function main(argv = process.argv.slice(2), rootDir = PROJECT_ROOT) {
+  const options = parseTestArgs(argv);
+  if (options.help) {
+    process.stdout.write(`${USAGE}\n`);
+    return 0;
+  }
+  const configPath = path.resolve(rootDir, options.config);
+  const config = validateRunnerConfig(await readJsonFile(configPath));
+  if (options.list) {
+    const files = await listTestFiles(config, rootDir);
+    process.stdout.write(`${files.map((file) => path.relative(rootDir, file)).join('\n')}\n`);
+    return 0;
+  }
+  const args = buildNodeArgs(config, options, rootDir);
+  const code = await new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, args, { cwd: rootDir, stdio: 'inherit' });
+    child.on('error', reject);
+    child.on('exit', (status) => resolve(status ?? 1));
+  });
+  if (code !== 0) {
+    process.stderr.write(`Test run failed with coverage thresholds from ${path.relative(rootDir, configPath)}\n`);
+  }
+  return code;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().then((code) => {
+    process.exitCode = code;
+  }, (error) => {
+    process.stderr.write(`${formatError(error)}\n`);
+    process.exitCode = 1;
+  });
+}
