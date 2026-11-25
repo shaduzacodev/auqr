@@ -39,3 +39,28 @@ export function parseTestArgs(argv = []) {
   }
   return options;
 }
+
+/** Validate the structure and threshold ranges of the runner config. */
+export function validateRunnerConfig(config) {
+  if (!config || typeof config !== 'object') {
+    throw new ContentError('Test runner config must be an object', ERROR_CODES.INVALID_CONFIG);
+  }
+  if (!Array.isArray(config.testDirectories) || config.testDirectories.length === 0
+    || config.testDirectories.some((dir) => typeof dir !== 'string' || !dir.trim())) {
+    throw new ContentError('testDirectories must be a non-empty string array', ERROR_CODES.INVALID_CONFIG);
+  }
+  if (typeof config.filePattern !== 'string' || !config.filePattern) {
+    throw new ContentError('filePattern must be a non-empty string', ERROR_CODES.INVALID_CONFIG);
+  }
+  const thresholds = config.coverage?.thresholds;
+  if (!thresholds || typeof thresholds !== 'object') {
+    throw new ContentError('coverage.thresholds must be an object', ERROR_CODES.INVALID_CONFIG);
+  }
+  for (const key of ['lines', 'branches', 'functions']) {
+    const value = thresholds[key];
+    if (!Number.isInteger(value) || value < 0 || value > 100) {
+      throw new ContentError(`coverage.thresholds.${key} must be an integer between 0 and 100`, ERROR_CODES.INVALID_CONFIG);
+    }
+  }
+  return config;
+}
