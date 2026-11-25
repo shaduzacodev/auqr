@@ -88,3 +88,37 @@ export function buildNodeArgs(config, options = {}, rootDir = PROJECT_ROOT) {
 }
 
 /** Discover test files listed by a config, used by --list and config validation tests. */
+export async function listTestFiles(config, rootDir = PROJECT_ROOT) {
+  const { promises: fs } = await import('node:fs');
+  const pattern = new RegExp(config.filePattern);
+  const found = [];
+  const walk = async (dir) => {
+    let entries;
+    try {
+      entries = await fs.readdir(dir, { withFileTypes: true });
+    } catch (error) {
+      if (error.code === 'ENOENT') return;
+      throw error;
+    }
+    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) await walk(full);
+      else if (entry.isFile() && pattern.test(entry.name)) found.push(full);
+    }
+  };
+  for (const dir of config.testDirectories) await walk(path.resolve(rootDir, dir));
+  return found;
+}
+
+const USAGE = [
+  'Usage: node scripts/test.mjs [options]',
+  '',
+  'Options:',
+  '  -c, --config <path>   Runner config (default: config/test-runner.json)',
+  '  -f, --filter <regex>  Run only tests matching a name pattern',
+  '      --coverage        Force coverage thresholds on',
+  '      --no-coverage     Skip coverage collection and thresholds',
+  '      --list            List discovered test files and exit',
+  '  -h, --help            Show this help message',
+].join('\n');
+
