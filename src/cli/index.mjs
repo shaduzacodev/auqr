@@ -1,10 +1,10 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ContentError, ERROR_CODES, formatError, formatErrors } from '../src/content/errors.mjs';
-import { ErrorCollector, normalizeError } from '../src/content/errors/aggregate.mjs';
-import { lint, build } from '../src/content/pipeline.mjs';
-import { renderLintReport } from '../src/content/renderer/index.mjs';
+import { ContentError, ERROR_CODES, formatError, formatErrors } from '../content/errors.mjs';
+import { ErrorCollector, normalizeError } from '../content/errors/aggregate.mjs';
+import { lint, build } from '../content/pipeline.mjs';
+import { renderLintReport } from '../content/renderer/index.mjs';
 
 const DEFAULT_REPORT = 'reports/build-report.json';
 const USAGE = `Usage: node src/cli/index.mjs <command> [options]
